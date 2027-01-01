@@ -315,3 +315,14 @@ test("a surprise result counts right and shows the simplest example first", () =
   assert.equal(K.auditAnswers(s, rule, [], []).kept, false);
   assert.deepEqual(K.auditAnswers(s, rule, [null, { key: "lip=1", verdict: "yes" }, { key: "lip=1", verdict: "yes" }, { key: "x", verdict: "yes" }], ["lip=1"]), { checked: 1, asked: 1, wrong: [], unanswered: [], twice: [], kept: true });
 });
+
+test("two answers to one case, limits between levels, and limits never refused together", () => {
+  const s = load("accessible"); const rule = new K.RuleMeaning(s, { yes_when: [{ door: 80 }] });
+  const twice = K.auditAnswers(s, rule, [{ key: "door=75", verdict: "yes" }, { key: "door=75", verdict: "no" }], ["door=75"]);
+  assert.deepEqual([twice.twice, twice.kept], [["door=75"], false]);
+  const again = K.auditAnswers(s, rule, [{ key: "door=75", verdict: "no" }, { key: "door=75", verdict: "yes" }], ["door=75"]);
+  assert.deepEqual([again.wrong.length, again.twice, again.kept], [0, ["door=75"], false]);
+  const me = new K.AnswerMeaning(s, [{ case: { door: 83 }, verdict: K.YES }, { case: { door: 78 }, verdict: K.NO }, { case: { bed: 58 }, verdict: K.YES }]);
+  assert.deepEqual(me.bounds("door"), { lastYes: 83, firstNo: 78, asked: true });
+  assert.deepEqual(me.toRule(), { yes_when: [{ door: 83, bed: 58 }] });
+});

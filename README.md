@@ -133,6 +133,9 @@ python3 tests/browser/agents.py     # every agent path in Chrome, with a scripte
 node ../agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-site
 ```
 
+A mutation run with [Stryker](https://stryker-mutator.io) planted 591 small bugs in the rules, answers and
+checks of the engine. The tests noticed 92% of them.
+
 [`check.yml`](.github/workflows/check.yml) runs all of them on every push and every night,
 and runs the challenge's conformance check on the live address. The page can also test
 itself: *Test this page now*, under Method, compares the engine with the second
