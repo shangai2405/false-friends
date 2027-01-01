@@ -211,3 +211,107 @@ test("the build command passes honest code and stops a broken promise", () => {
   assert.match(broken.stdout, /barley malt in the recipe: you promise no, your code says yes/);
   assert.equal(run("vegetarian", "larkhill-house").status, 2);
 });
+
+// These came out of a mutation run: small bugs were planted in the engine, and these are
+// the kinds that no test noticed.
+
+test("a rule with two ways to pass gives the hardest value of either", () => {
+  const s = load("accessible");
+  const both = [{ door: 80, lip: 1 }, { door: 70, ramp: 5 }, { bed: 58 }];
+  for (const ways of [both, [...both].reverse()]) {
+    const m = new K.RuleMeaning(s, { yes_when: ways });
+    assert.deepEqual(["door", "lip", "ramp", "bed", "shower"].map((id) => m.limit(id)), [70, 1, 5, 58, null]);
+    assert.equal(m.verdict(s.fill({ door: 70 })), K.YES);
+    assert.equal(m.verdict(s.fill({ door: 70, lip: 1 })), K.UNSAID);
+    assert.deepEqual(m.judge(s.fill({ door: 65, bed: 64 })).verdict, K.NO);
+  }
+  assert.equal(new K.RuleMeaning(s, { yes_when: { door: 80 } }).limit("door"), 80);
+  assert.doesNotThrow(() => new K.RuleMeaning(s, { yes_when: Array(50).fill({ lip: 1 }) }));
+  for (const bad of [{ yes_when: [] }, { yes_when: [{ lip: 1 }, null] }, { yes_when: ["lip"] }, { yes_when: [7] }, {}, null]) assert.throws(() => new K.RuleMeaning(s, bad), /needs yes_when/);
+});
+
+test("never mentioned stays with its one case, and a no replaces an easier-minded yes", () => {
+  const s = load("accessible");
+  const me = new K.AnswerMeaning(s, [{ case: { bed: 64 }, verdict: K.UNSAID }]);
+  assert.equal(me.verdict(s.fill({ bed: 64 })), K.UNSAID);
+  for (const other of [{ bed: 58 }, { bed: 71 }, { door: 80 }]) assert.equal(me.verdict(s.fill(other)), K.UNTESTED);
+  assert.deepEqual(me.add({ bed: 71 }, K.YES), []);
+  assert.equal(me.add({ bed: 58 }, K.UNSAID).length, 0);
+  assert.equal(me.verdict(s.fill({ bed: 71 })), K.YES);
+  // "No" to something easier than an earlier "yes": the newer answer wins, and the old one is named.
+  const dropped = me.add({ bed: 58 }, K.NO);
+  assert.deepEqual(dropped.map((d) => d.key), ["bed=71"]);
+  assert.equal(me.verdict(s.fill({ bed: 71 })), K.NO);
+  assert.equal(me.add({ bed: 58 }, K.YES).length, 0);
+  assert.equal(me.answers.filter((a) => a.key === "bed=58").length, 1);
+  assert.throws(() => me.add({ bed: 58 }, "perhaps"), /yes, no or unsaid/);
+  assert.deepEqual(me.add({}, K.YES), []);
+  assert.throws(() => me.add({}, K.NO), /easiest case/);
+});
+
+test("a rule written from refused combinations lists the accepted ones, without repeats", () => {
+  const s = load("accessible");
+  const me = new K.AnswerMeaning(s, [{ case: { ramp: 5 }, verdict: K.YES }, { case: { ramp: 8.3 }, verdict: K.YES }, { case: { bed: 58 }, verdict: K.YES }, { case: { ramp: 8.3, bed: 58 }, verdict: K.NO }, { case: { ramp: 5, bed: 58 }, verdict: K.YES }]);
+  const rule = me.toRule();
+  assert.deepEqual(rule.yes_when.map((w) => JSON.stringify(w)).sort(), ['{"ramp":5,"bed":58}', '{"ramp":8.3,"bed":48}']);
+  const none = new K.AnswerMeaning(s, [{ case: { lip: 1, bed: 53 }, verdict: K.NO }]);
+  assert.deepEqual(none.toRule(), { yes_when: [{ lip: 0, bed: 48 }] });
+  const t = K.together(s, new K.AnswerMeaning(s, [{ case: { ramp: 5 }, verdict: K.YES }, { case: { bed: 58 }, verdict: K.YES }, { case: { lip: 1 }, verdict: K.YES }]));
+  assert.equal(t.all, true);
+  assert.equal(K.together(s, new K.AnswerMeaning(s, [{ case: { ramp: 5 }, verdict: K.YES }, { case: { bed: 58 }, verdict: K.YES }, { case: { lip: 1 }, verdict: K.YES }, { case: { ramp: 5, bed: 58, lip: 1 }, verdict: K.NO }])).all, false);
+});
+
+test("facts that cannot be right are named, short, and facts never asked for are not", () => {
+  const s = load("accessible");
+  const r = K.readFacts(s, { lip: -1, door: "x".repeat(99), bed: null, shower: undefined, ramp: "5" });
+  assert.deepEqual(r.facts, { lip: null, door: null, ramp: 5, bed: null, shower: null });
+  assert.deepEqual(r.doubts.map((d) => [d.part, d.value.length]), [["lip", 2], ["door", 40]]);
+  assert.deepEqual(K.readFacts(s, "door").doubts, []);
+});
+
+test("on the line: only values that pass, by less than the tape can tell", () => {
+  const s = load("accessible");
+  const t = (part, value, limit) => K.onTheLine(s, part, value, limit);
+  assert.deepEqual([t("door", 80, 80), t("door", 80.9, 80), t("door", 81, 80), t("door", 79.5, 80), t("door", 90, 80)], [true, true, false, false, false]);
+  assert.deepEqual([t("bed", 58, 58), t("bed", 57, 58), t("lip", 0, 0), t("lip", 1, 1), t("door", null, 80), t("door", 80, null), t("shower", "2cm", "2cm")], [true, false, false, true, false, false, false]);
+});
+
+test("a surprise check draws whole rooms, real in-between values, and hides the repeats", () => {
+  const s = load("accessible"); const asked = s.simpleCases().map((c) => s.key(c));
+  let between = 0; let numbers = 0; let last = 0; const places = [];
+  for (let run = 0; run < 40; run += 1) {
+    const cases = K.surpriseCases(s, { asked, random: rng(run + 1) });
+    const fresh = cases.filter((c) => c.of === null); const again = cases.filter((c) => c.of !== null);
+    assert.equal(fresh.length, 45); assert.equal(again.length, 15); assert.equal(new Set(cases.map((c) => c.key)).size, 60);
+    for (const c of fresh) for (const p of s.parts) {
+      assert.ok(s.sane(p.id, c.case[p.id]));
+      if (!p.numeric) continue;
+      const v = c.case[p.id]; numbers += 1; const ends = [p.values[0], p.values.at(-1)];
+      assert.ok(v >= Math.min(...ends) && v <= Math.max(...ends));
+      if (!p.values.includes(v)) between += 1;
+    }
+    for (const c of again) { assert.ok(asked.includes(c.of) && !asked.includes(c.key)); assert.deepEqual(s.fromKey(c.key), s.fromKey(c.of)); assert.equal(c.key.split("&").length, 5); }
+    places.push(cases.findIndex((c) => c.of !== null)); if (cases.at(-1).of !== null) last += 1;
+  }
+  assert.ok(between / numbers > 0.25 && between / numbers < 0.55, `${between / numbers}`);
+  assert.ok(new Set(places).size > 5 && last > 0 && last < 40, "the repeats stand at a fixed place");
+  assert.ok(K.surpriseCases(s, { between: false, random: rng(9) }).every((c) => s.parts.every((p) => p.values.includes(c.case[p.id]))));
+  const luck = Array.from({ length: 500 }, K.chance);
+  assert.ok(luck.every((x) => x >= 0 && x < 1) && new Set(luck).size > 490 && Math.abs(luck.reduce((a, b) => a + b) / 500 - 0.5) < 0.1);
+});
+
+test("a surprise result counts right and shows the simplest example first", () => {
+  const s = load("accessible"); const rule = new K.RuleMeaning(s, { yes_when: [{ door: 80, lip: 2, ramp: 8.3, bed: 64, shower: "bath" }] });
+  const make = (key, of = null) => ({ key, case: s.fromKey(key), of });
+  const cases = ["lip=5&door=70", "door=65", "door=70", "lip=1"].map((k) => make(k)).concat(make("shower=level&bed=58&ramp=0&door=100&lip=0", "bed=58"));
+  const r = K.judgeSurprise(s, rule, cases, cases.map((c) => ({ key: c.key, verdict: K.YES })), [{ key: "bed=58", verdict: K.YES }]);
+  assert.deepEqual([r.fresh, r.echoes, r.kept], [4, 1, false]);
+  assert.deepEqual(r.wrong.map((w) => w.key), ["door=70", "door=65", "lip=5&door=70"]);
+  assert.equal(r.bound, K.wilsonUpper(3, 4));
+  const o = K.judgeSurprise(s, null, ["lip=5&door=70", "lip=3", "lip=2", "door=90&lip=1"].map((k) => make(k)), [{ key: "lip=5&door=70", verdict: K.YES }, { key: "lip=3", verdict: K.YES }, { key: "lip=2", verdict: K.NO }, { key: "door=90&lip=1", verdict: K.NO }]);
+  assert.deepEqual([s.key(o.order.hard), s.key(o.order.easy)], ["lip=3", "lip=2"]);
+  const empty = K.judgeSurprise(s, rule, [], [], []); assert.equal(empty.kept, false);
+  const missing = K.judgeSurprise(s, rule, cases, cases.slice(0, 4).map((c) => ({ key: c.key, verdict: rule.verdict(c.case) })), []); assert.deepEqual([missing.echoes, missing.unanswered.length], [0, 1]);
+  assert.equal(K.auditAnswers(s, rule, [], []).kept, false);
+  assert.deepEqual(K.auditAnswers(s, rule, [null, { key: "lip=1", verdict: "yes" }, { key: "lip=1", verdict: "yes" }, { key: "x", verdict: "yes" }], ["lip=1"]), { checked: 1, asked: 1, wrong: [], unanswered: [], twice: [], kept: true });
+});
