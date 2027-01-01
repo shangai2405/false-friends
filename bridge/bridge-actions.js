@@ -15,9 +15,7 @@ function ruleFrom(space, text) {
   const way = {};
   for (const piece of text.split("&").filter(Boolean)) {
     const [id, raw] = piece.split("=");
-    const value = space.part(id).values.find((v) => String(v) === raw) ?? (space.part(id).numeric && Number.isFinite(Number(raw)) ? Number(raw) : undefined);
-    if (value === undefined) throw new Error(`${id} has no level ${raw}.`);
-    way[id] = value;
+    way[id] = space.parse(id, raw);
   }
   return new RuleMeaning(space, { yes_when: [way] });
 }

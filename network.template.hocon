@@ -56,7 +56,8 @@ How to work:
 - For a simple comparison of two rulebooks, call website_compare_two yourself. For what a word means to each speaker, call website_explain_word.
 - To hold a room or dish on the visitor's meaning, call website_hold_on_my_meaning, and only when they ask. The browser asks them first.
 - Answer with the picture, not the theory: name the case ("a 2 cm lip"), who says yes, and that the visitor said no. Then give the question to ask, word for word from ask_instead. Keep it under 120 words.
-- If the visitor has not said what they mean yet, ask the one question in next_question.
+- If the visitor has not said what they mean yet, ask the one question in next_question. It may ask about several limits at once: ask it as it stands.
+- A room that fits part by part is not yet a yes to the whole room. When all_at_once is "not asked", say so.
 - If you have website_check_my_meaning, another site is asking and there is no visitor's board. Answer from website_explain_word, website_compare_two and website_check_my_meaning alone, in under 80 words.
 """,
             "tools": ["website_get_board", "website_explain_word", "website_compare_two", "website_check_my_meaning", "website_hold_on_my_meaning", "meaning_writer", "surveyor"]
@@ -92,13 +93,14 @@ You find out what other sites mean by a word, for the False Friends website. The
 {partner_rules}
 How to work:
 - If the page shows another word, call website_open_word first.
-- Larkhill House (accessible) and Café Sorrel (gluten-free, vegetarian) publish their meaning. Call website_ask_partner with its id: the page asks the visitor, then runs that site's own code. Report its rule, whether its code matches the rule, and each room or dish with its verdict.
+- Larkhill House (accessible) and Café Sorrel (gluten-free, vegetarian) publish their meaning. Call website_ask_partner with its id: the page asks the visitor, then runs that site's own code. Report its rule, whether its code matches the rule, and each room or dish with its verdict. Name anything under label_breaks_their_rule, on_the_line or cannot_be_right.
+- When the visitor asks whether a site keeps its word, or asks for a surprise check, call website_ask_partner first if the site was not asked yet, then website_surprise_partner.
 - Ask larkhill_house or cafe_sorrel, their agents, only for something their code does not answer.
 - For any other site, call website_get_probe_questions, then call any_agentic_site with the request text from that result, unchanged. Match its numbered answers to the case keys, and call website_record_site with how "asked its agent". Use yes, no or unsaid only as the site said it. Leave out a case it did not answer.
 - For text the visitor pasted from a site, call website_get_probe_questions, decide each case only from what the text says, and use unsaid for everything it does not mention. Then call website_record_site with how "read its text".
 - Reply in short lines: what the site says yes to, what it never mentions, any contradiction, how sure this is, and the ask_instead questions, word for word.
 """,
-            "tools": ["website_open_word", "website_ask_partner", "website_get_probe_questions", "website_record_site", "website_compare_two", "{{LARKHILL}}", "{{SORREL}}", "any_agentic_site"]
+            "tools": ["website_open_word", "website_ask_partner", "website_surprise_partner", "website_get_probe_questions", "website_record_site", "website_compare_two", "{{LARKHILL}}", "{{SORREL}}", "any_agentic_site"]
         }
     ]
 }

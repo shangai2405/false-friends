@@ -61,6 +61,15 @@ node kit/meaning-diff.mjs spaces/accessible.json meanings.json https://partner.e
 
 It prints the mildest case on which the two part, and exits with 1 when there is one.
 
+Your code can also drift from your promise. This draws 400 new random cases on every run and
+exits with 1 when the two differ:
+
+```shell
+node kit/meaning-audit.mjs spaces/gluten-free.json meanings.json js/house-rules.js
+```
+
+The last file exports `judge(word, item)`, the function you pass to `meaningActions`.
+
 ## Use the engine yourself
 
 ```js
@@ -73,7 +82,12 @@ import { Space, RuleMeaning, AnswerMeaning, compare, splits, nextQuestion } from
 | `compare(space, listener, speaker)` | Every case in the space: clashes, missed chances, gaps, and the mildest of each |
 | `nextQuestion(space, listener, speakers)` | The case whose answer settles most of what the speakers disagree on |
 | `probes(space, speakers, 8)` | Cases to put to a site that publishes nothing |
-| `auditAnswers(space, rule, answers)` | Where a site's code does not do what its rule says |
+| `together(space, listener)` | Whether all limits are fine at once, or the smallest set that is refused |
+| `auditAnswers(space, rule, answers, asked)` | Where a site's code does not do what its rule says, and what it left out |
+| `surpriseCases(space, { asked })` | Random cases a site cannot have learned |
+| `judgeSurprise(space, rule, cases, answers, before)` | Broken promises, changed answers and self-contradictions. The last two need no rule |
+| `readFacts(space, facts)` | Measurements from a stranger: missing stays missing, nonsense is named |
+| `AnswerMeaning.both(a, b)` | What two people both accept |
 | `fingerprint(rule)` | SHA-256 of a meaning, to notice a change |
 | `wilsonUpper(conflicts, compared)` | The certification bound of [arXiv 2602.16424](https://arxiv.org/abs/2602.16424) |
 

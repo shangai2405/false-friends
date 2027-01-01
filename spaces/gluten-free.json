@@ -11,6 +11,7 @@
  ],
  "about": "Food a person with coeliac disease would accept.",
  "ask": "Would you still call the dish gluten-free, for you?",
+ "thing": "dish",
  "easiest_words": "no gluten found, no oats, no malt and its own pan",
  "listener": "a person with coeliac disease",
  "parts": [
@@ -42,7 +43,11 @@
      "case": "50 ppm of gluten in the lab test"
     }
    ],
-   "question": "Has a lab tested it for gluten, and what was the number? I accept: {limit}."
+   "question": "Has a lab tested it for gluten, and what was the number? I accept: {limit}.",
+   "sane": [
+    0.1,
+    1000000
+   ]
   },
   {
    "id": "oats",

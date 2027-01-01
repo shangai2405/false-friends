@@ -11,6 +11,7 @@
  ],
  "about": "A room a wheelchair user can get into, sleep in and wash in.",
  "ask": "Would you still call the room accessible, for you?",
+ "thing": "room",
  "easiest_words": "a level entrance, a wide door, no ramp, a low bed and a level shower",
  "listener": "a wheelchair user",
  "parts": [
@@ -58,7 +59,12 @@
     }
    ],
    "question": "How high is the step or lip at the door? I can manage {limit} at most.",
-   "question_none": "Is the way in completely level? I need it level."
+   "question_none": "Is the way in completely level? I need it level.",
+   "sane": [
+    0.2,
+    60
+   ],
+   "tape": 0.3
   },
   {
    "id": "door",
@@ -103,7 +109,12 @@
      "case": "a door 65 cm wide"
     }
    ],
-   "question": "How wide is the door opening, measured clear? I need {limit} at least."
+   "question": "How wide is the door opening, measured clear? I need {limit} at least.",
+   "sane": [
+    40,
+    250
+   ],
+   "tape": 1
   },
   {
    "id": "ramp",
@@ -144,7 +155,12 @@
     }
    ],
    "question": "How steep is the ramp? I can manage {limit} at most.",
-   "question_none": "Is there a ramp on the way in? I need a way in without one."
+   "question_none": "Is there a ramp on the way in? I need a way in without one.",
+   "sane": [
+    0.5,
+    40
+   ],
+   "tape": 0.3
   },
   {
    "id": "bed",
@@ -179,7 +195,12 @@
      "case": "a bed 71 cm high"
     }
    ],
-   "question": "How high is the top of the mattress? I can manage {limit} at most."
+   "question": "How high is the top of the mattress? I can manage {limit} at most.",
+   "sane": [
+    30,
+    130
+   ],
+   "tape": 1
   },
   {
    "id": "shower",

@@ -11,6 +11,7 @@
  ],
  "about": "Food a vegetarian guest would eat.",
  "ask": "Would you still call the dish vegetarian, for you?",
+ "thing": "dish",
  "easiest_words": "no egg, no animal rennet, no gelatine, no fish, no stock and a separate grill",
  "listener": "a vegetarian guest",
  "parts": [

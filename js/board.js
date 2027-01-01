@@ -1,17 +1,23 @@
 // The state of the page: one word, who says it, what you mean by it, and where they part.
 // The page's buttons and the assistant call the same methods. No drawing happens here.
-import { Space, RuleMeaning, AnswerMeaning, compare, splits, nextQuestion, settled, probes, auditAnswers, fingerprint, wilsonUpper, readMeaning, YES, NO, UNSAID, UNTESTED } from "../kit/meaning-kit.js";
+import { Space, RuleMeaning, AnswerMeaning, clashes, splits, nextQuestion, settled, probes, together, auditAnswers, surpriseCases, judgeSurprise, readFacts, onTheLine, ruleWords, fingerprint, wilsonUpper, readMeaning, chance, YES, NO, UNSAID, UNTESTED } from "../kit/meaning-kit.js";
 import { PartnerLink } from "./partner-link.js";
 
 export const WORDS = ["accessible", "gluten-free", "vegetarian"];
 const refuse = (reason, field) => ({ ok: false, reason, ...(field ? { field } : {}) });
+const short = (text, most) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 
 export class Board {
-  constructor({ partners = [], store = null, askConsent = null, link = (url) => new PartnerLink(url) } = {}) {
+  constructor({ partners = [], store = null, askConsent = null, link = (url) => new PartnerLink(url), random = chance, today = () => new Date().toISOString().slice(0, 10) } = {}) {
     this.partners = partners;
     this.store = store;
     this.askConsent = askConsent;
     this.link = link;
+    this.random = random;
+    this.today = today;
+    this.incoming = null;
+    this.before = {};
+    this.replaced = [];
     this.spaces = {};
     this.speakers = {};
     this.mine = {};
@@ -37,6 +43,14 @@ export class Board {
   get space() { return this.spaces[this.word]; }
   get me() { return this.mine[this.word]; }
   get voices() { return this.speakers[this.word]; }
+
+  /** Another tab wrote new answers: take them over, so that neither tab loses any. */
+  reload(word) {
+    if (!WORDS.includes(word)) return;
+    this.mine[word] = new AnswerMeaning(this.spaces[word]);
+    this.restore(word);
+    this.changed();
+  }
 
   changed() { this.version += 1; for (const listener of this.listeners) listener(this); }
 
@@ -70,12 +84,27 @@ export class Board {
     return this.space.parts.filter((p) => p.values.slice(1).every((v) => this.voices.every((voice) => [UNSAID, UNTESTED].includes(voice.meaning.verdict(this.space.fill({ [p.id]: v })))))).map((p) => p.id);
   }
 
+  /** Each limit is fine on its own. Are they fine all in one room or dish? */
+  together() {
+    const found = together(this.space, this.me);
+    const key = found.case ? this.space.key(found.case) : null;
+    return { ...found, key, skipped: found.status === "ask" && this.skipped[this.word].has(key) };
+  }
+
+  /** The combined question, once the single ones are done. */
+  extraQuestion() {
+    const t = this.together();
+    if (t.status !== "ask" || t.skipped) return null;
+    return { key: t.key, case: t.case, words: this.space.describe(t.case), ask: t.all ? `Each of these is fine on its own. Are they still fine all in one ${this.space.data.thing || "case"}?` : `And a ${this.space.data.thing || "case"} with only these?`, parts: t.parts, together: true };
+  }
+
   answer(key, verdict) {
     let item;
     try { item = this.space.fromKey(key); } catch (error) { return refuse(error.message, "case"); }
     if (![YES, NO].includes(verdict)) return refuse("Answer yes or no.", "verdict");
-    if (key === "easiest") return refuse("Everybody accepts the easiest case, so it needs no answer.", "case");
+    if (this.space.key(item) === "easiest") return refuse("Everybody accepts the easiest case, so it needs no answer.", "case");
     const dropped = this.me.add(item, verdict);
+    this.replaced = dropped;
     this.skipped[this.word].delete(key);
     this.save();
     this.changed();
@@ -90,6 +119,7 @@ export class Board {
     try { found = this.space.part(part); } catch (error) { return refuse(error.message, "part"); }
     const at = found.values.findIndex((v) => String(v) === String(upto));
     if (at < 0) return refuse(`${found.label} has these levels: ${found.levels.map((l) => l.v).join(", ")}.`, "upto");
+    this.replaced = [];
     this.mine[this.word].answers = this.me.answers.filter((a) => !(this.space.harderParts(a.case).length === 1 && this.space.harderParts(a.case)[0] === part));
     if (at > 0) this.me.add({ [part]: found.values[at] }, YES);
     if (at + 1 < found.values.length) this.me.add({ [part]: found.values[at + 1] }, NO);
@@ -101,6 +131,7 @@ export class Board {
   undo() {
     if (!this.me.answers.length) return refuse("There is no answer to take back.");
     this.me.answers.pop();
+    this.replaced = [];
     this.save();
     this.changed();
     return { ok: true };
@@ -121,10 +152,12 @@ export class Board {
   }
 
   restore(word) {
-    try {
-      const saved = JSON.parse(this.store?.getItem(`ff:${word}`) || "[]");
-      for (const [key, verdict] of saved) this.mine[word].add(this.spaces[word].fromKey(key), verdict);
-    } catch { /* an old or broken save is ignored */ }
+    let saved = [];
+    try { saved = JSON.parse(this.store?.getItem(`ff:${word}`) || "[]"); } catch { /* a broken save is ignored */ }
+    // One entry that no longer fits must not take the others with it.
+    for (const entry of Array.isArray(saved) ? saved.slice(0, 200) : []) {
+      try { const [key, verdict] = entry; this.mine[word].add(this.spaces[word].fromKey(key), verdict); } catch { /* skip it */ }
+    }
   }
 
   /** The part of a link after #. Browsers never send it to a server. */
@@ -132,29 +165,67 @@ export class Board {
     return `#${this.word}:${this.me.answers.map((a) => `${a.key}!${a.verdict === YES ? "y" : "n"}`).join(";")}`;
   }
 
+  /**
+   * Open a word from a link. Answers in the link never overwrite the visitor's own: when
+   * there are some already, the link waits until the visitor says what to do with it.
+   */
   openHash(hash) {
-    const match = /^#([a-z-]+)(?::(.*))?$/.exec(decodeURIComponent(hash || ""));
+    let text = "";
+    try { text = decodeURIComponent(hash || ""); } catch { return false; }
+    const match = /^#([a-z-]+)(?::(.*))?$/.exec(text);
     if (!match || !WORDS.includes(match[1])) return false;
-    this.word = match[1];
+    const space = this.spaces[match[1]];
+    const meaning = new AnswerMeaning(space);
     if (match[2]) {
-      const meaning = new AnswerMeaning(this.space);
       try {
         for (const piece of match[2].split(";").slice(0, 60)) {
-          const [key, verdict] = piece.split("!");
-          meaning.add(this.space.fromKey(key), verdict === "y" ? YES : NO);
+          const [key, mark] = piece.split("!");
+          if (!["y", "n"].includes(mark)) return false;
+          meaning.add(space.fromKey(key), mark === "y" ? YES : NO);
         }
       } catch { return false; }
-      this.mine[this.word] = meaning;
-      this.save();
+    }
+    this.word = match[1];
+    if (meaning.answers.length) {
+      const list = (m) => m.answers.map((a) => `${a.key}!${a.verdict}`).sort().join(";");
+      if (!this.me.answers.length) { this.mine[this.word] = meaning; this.save(); } else if (list(meaning) !== list(this.me)) this.incoming = { word: this.word, meaning };
     }
     this.changed();
     return true;
   }
 
+  /** What to do with somebody's answers from a link: "combine", "use" or "keep". */
+  takeLink(choice) {
+    if (!this.incoming) return refuse("There are no answers from a link waiting.");
+    if (!["combine", "use", "keep"].includes(choice)) return refuse("Choose combine, use or keep.", "choice");
+    const { word, meaning } = this.incoming;
+    this.incoming = null;
+    this.word = word;
+    if (choice !== "keep") {
+      this.before[word] = { answers: this.me.answers, how: choice };
+      this.mine[word] = choice === "use" ? meaning : AnswerMeaning.both(this.me, meaning);
+      this.skipped[word].clear();
+      this.save();
+    }
+    this.changed();
+    return { ok: true, choice, ...this.summary() };
+  }
+
+  /** Put back the answers from before a link was used. */
+  putBack() {
+    const old = this.before[this.word];
+    if (!old) return refuse("There is nothing to put back.");
+    this.mine[this.word] = new AnswerMeaning(this.space, old.answers);
+    delete this.before[this.word];
+    this.save();
+    this.changed();
+    return { ok: true };
+  }
+
   // ---- where the word breaks ----
 
   results() {
-    return this.voices.map((voice) => ({ voice, ...compare(this.space, this.me, voice.meaning) }));
+    return this.voices.map((voice) => ({ voice, ...clashes(this.space, this.me, voice.meaning) }));
   }
 
   /**
@@ -197,11 +268,13 @@ export class Board {
   note() {
     const rows = this.myLimits().filter((row) => row.asked && row.yes !== null);
     if (!rows.length) return "";
-    return [`When I say ${this.word}, this is what I mean:`, ...rows.map((row) => `- ${this.askInstead(row.part)}`), "Please give me the real answer for each one. If you have not checked or measured it, please say so."].join("\n");
+    const t = this.together();
+    const pair = t.status === "clash" ? [`- Not all of these at once: ${this.space.describe(t.case)}. Each one alone is fine.`] : [];
+    return [`When I say ${this.word}, this is what I mean:`, ...rows.map((row) => `- ${this.askInstead(row.part)}`), ...pair, "Please give me the real answer for each one. If you have not checked or measured it, please say so."].join("\n");
   }
 
   myDocument() {
-    return { format: "meanings/0.1", site: "a visitor", words: { [this.word]: { space: this.space.id, ...this.me.toRule() } } };
+    return { format: "meanings/0.1", site: "a visitor", words: { [this.word]: { space: this.space.id, all_at_once: { fine: "yes", clash: "no", ask: "not asked", none: "not needed" }[this.together().status], ...this.me.toRule() } } };
   }
 
   voice(id) { return this.voices.find((v) => v.id === id || v.name.toLowerCase() === String(id).toLowerCase() || v.short?.toLowerCase() === String(id).toLowerCase()); }
@@ -233,11 +306,14 @@ export class Board {
   }
 
   summary() {
-    const q = this.question();
+    const q = this.question() || this.extraQuestion();
+    const t = this.together();
     return {
       word: this.word,
       you_accept: this.myLimits().filter((r) => r.asked).map((r) => ({ part: r.label, up_to: r.yes, not: r.no })),
       breaks: this.results().filter((r) => r.clashParts.length).map((r) => ({ who: r.voice.name, says_yes_but_you_say_no: r.clashParts.map((c) => this.space.describe(c.case)), ask_instead: r.clashParts.map((c) => this.askInstead(c.part)) })),
+      all_limits_at_once: t.status === "fine" ? "The visitor said yes to all of them together." : t.status === "clash" ? `The visitor said no to these together, though each alone is fine: ${this.space.describe(t.case)}.` : t.status === "ask" ? "Not asked yet." : "Fewer than two limits, so nothing to combine.",
+      ...(this.incoming ? { answers_from_a_link: `A link brought ${this.incoming.meaning.answers.length} answers about ${this.incoming.word}. The page asks the visitor whether to combine, use or ignore them.` } : {}),
       next_question: q ? { case_key: q.key, case: q.words, ask: q.ask, ...(q.silent ? { why: "No speaker here mentions this at all." } : {}) } : null,
     };
   }
@@ -253,19 +329,35 @@ export class Board {
 
   // ---- other sites ----
 
-  partnerView(p) {
-    const s = this.partnerState[p.id] || {};
-    const here = s.words?.[this.word];
+  partnerView(p, word = this.word) {
+    const here = this.partnerState[p.id]?.words?.[word];
+    const space = this.spaces[word];
+    const held = this.heldView(p.id, word);
     return {
       id: p.id, name: p.name, page: p.page, words: p.words, asked: Boolean(here),
       ...(here ? {
         says: here.published.says,
-        code_matches_rule: here.audit.wrong.length === 0,
-        ...(here.audit.wrong.length ? { code_breaks_rule: here.audit.wrong.slice(0, 6).map((w) => ({ case: this.space.describe(w.case), published: w.published, code_said: w.answered })) } : {}),
+        its_rule_in_numbers: here.numbers.says, promises_nothing_about: here.numbers.silent,
+        code_matches_rule: here.audit.kept,
+        ...(here.audit.wrong.length ? { code_breaks_rule: here.audit.wrong.slice(0, 6).map((w) => ({ case: space.describe(w.case), published: w.published, code_said: w.answered })) } : {}),
         cases_checked: here.audit.checked,
+        ...(here.audit.unanswered.length ? { cases_left_unanswered: here.audit.unanswered.length } : {}),
+        surprise_check: here.surprise ? this.surpriseView(here.surprise, space) : "Not run yet.",
         changed_since_last_visit: here.changed,
-        offers: here.offers.map((o) => this.judgeOffer(p.id, o)),
+        offers: here.offers.map((o) => this.judgeOffer(p.id, o, word)),
       } : {}),
+      ...(held ? { held } : {}),
+    };
+  }
+
+  surpriseView(s, space) {
+    return {
+      kept_its_rule: s.kept, random_cases: s.fresh, repeated_cases: s.echoes,
+      ...(s.wrong.length ? { broke_its_rule_on: s.wrong.length, for_example: { case: space.describe(s.wrong[0].case), published: s.wrong[0].published, code_said: s.wrong[0].answered } } : {}),
+      ...(s.changed.length ? { changed_its_answer_on: s.changed.map((c) => ({ case: space.describe(c.case), first: c.before, then: c.now })).slice(0, 3) } : {}),
+      ...(s.order ? { contradicts_itself: `It said ${s.order.hardVerdict} to ${space.describe(s.order.hard)} and ${s.order.easyVerdict} to the easier ${space.describe(s.order.easy)}.` } : {}),
+      ...(s.unanswered.length ? { left_unanswered: s.unanswered.length } : {}),
+      how_sure: `Up to ${Math.ceil(s.bound * 100)}% of cases drawn like this could still break the rule (Wilson bound, 95%).`,
     };
   }
 
@@ -278,8 +370,9 @@ export class Board {
     if (!p.words.includes(this.word)) return refuse(`${p.name} does not use the word ${this.word}.`, "partner");
     const space = this.space; const word = this.word;
     // Every case that is hard in one part, and a few that are hard in two.
+    const books = this.voices.filter((v) => v.type === "rulebook").map((v) => v.meaning);
     const single = space.simpleCases();
-    const pairs = probes(space, this.voices.map((v) => v.meaning), space.parts.length).map((c, i, all) => {
+    const pairs = probes(space, books, space.parts.length).map((c, i, all) => {
       const other = all[(i + 1) % all.length];
       return space.fill(Object.fromEntries([...space.harderParts(other).map((id) => [id, other[id]]), ...space.harderParts(c).map((id) => [id, c[id]])]));
     });
@@ -292,43 +385,86 @@ export class Board {
       { name: "judge_cases", args: { word, cases } },
       { name: "list_offers", args: { word } },
     ]);
+    // Everything below came from another site. Nothing of it is trusted to be complete or well formed.
     const meaning = readMeaning(space, { site: p.name, words: { [word]: published } }, word);
-    const audit = auditAnswers(space, meaning, judged.answers.filter((a) => cases.includes(a.key)));
-    const mark = await fingerprint({ yes_when: published.yes_when });
+    if (!meaning) throw new Error(`${p.name} publishes no meaning for ${word}.`);
+    const rule = { yes_when: published.yes_when };
+    const safe = { says: short(published.says, 400) || "It gives no sentence of its own.", since: short(published.since, 10), ...rule };
+    const answers = (Array.isArray(judged?.answers) ? judged.answers : []).filter((a) => a && typeof a.key === "string").slice(0, 200);
+    const audit = auditAnswers(space, meaning, answers, cases);
+    const mark = await fingerprint(rule);
     let before = null;
-    try { before = JSON.parse(this.store?.getItem(`ff:seen:${p.id}:${word}`) || "null"); this.store?.setItem(`ff:seen:${p.id}:${word}`, JSON.stringify({ mark, yes_when: published.yes_when })); } catch { /* no storage: no memory of the last visit */ }
+    try { before = JSON.parse(this.store?.getItem(`ff:seen:${p.id}:${word}`) || "null"); this.store?.setItem(`ff:seen:${p.id}:${word}`, JSON.stringify({ mark, yes_when: rule.yes_when })); } catch { /* no storage: no memory of the last visit */ }
     let changed = null;
-    const older = before && before.mark !== mark ? before.yes_when : published.previous?.yes_when;
-    if (older) {
-      const was = new RuleMeaning(space, { yes_when: older });
-      const moved = splits(space, was, meaning);
-      if (moved.length) changed = { when: before && before.mark !== mark ? "since you last asked" : `on ${published.since}`, cases: moved.map((m) => ({ case: space.describe(m.case), key: m.key, before: m.a, now: m.b })) };
-    }
+    const moved = before && before.mark !== mark;
+    const older = moved ? before.yes_when : published.previous?.yes_when;
+    try {
+      const diff = older ? splits(space, new RuleMeaning(space, { yes_when: older }), meaning) : [];
+      if (diff.length) changed = { when: moved ? "since you last asked" : `on ${safe.since}`, cases: diff.map((m) => ({ case: space.describe(m.case), key: m.key, before: m.a, now: m.b })) };
+    } catch { /* an older rule that cannot be read says nothing about a change */ }
+    const list = (Array.isArray(offers?.offers) ? offers.offers : []).slice(0, 40).filter((o) => o && typeof o === "object" && short(o.id, 40)).map((o) => ({ id: short(o.id, 40), name: short(o.name, 80) || short(o.id, 40), called: o.called === true, ...readFacts(space, o.facts) }));
     this.partnerState[id] ||= { words: {} };
     this.partnerState[id].link = link;
-    this.partnerState[id].words[word] = { published, meaning, audit, mark, changed, offers: offers.offers };
-    const voice = { id: p.id, name: p.name, short: p.name, type: "site", meaning, says: published.says, source: p.page, where: "asked just now", book: "its own meanings.json" };
+    this.partnerState[id].words[word] = { published: safe, numbers: ruleWords(space, rule), meaning, audit, mark, changed, cases, answers: answers.filter((a) => cases.includes(a.key)), surprise: null, offers: list };
+    const voice = { id: p.id, name: p.name, short: p.name, type: "site", meaning, says: safe.says, source: p.page, where: "asked just now", book: "its own meanings.json" };
     this.speakers[word] = [...this.speakers[word].filter((v) => v.id !== p.id), voice];
     this.changed();
-    return { ok: true, ...this.partnerView(p) };
+    return { ok: true, word, ...this.partnerView(p, word) };
+  }
+
+  /**
+   * The first check uses the same cases for everybody, so a site could learn them. This one
+   * is drawn by the browser after the site has published its rule and given its answers.
+   */
+  async surprisePartner(id) {
+    const p = this.partner(id);
+    if (!p) return refuse(`Choose one of: ${this.partners.map((x) => x.id).join(", ")}.`, "partner");
+    const word = this.word; const space = this.space;
+    const here = this.partnerState[id]?.words[word];
+    if (!here) return refuse(`Ask ${p.name} first.`, "partner");
+    const cases = surpriseCases(space, { asked: here.cases, random: this.random });
+    const agreed = await this.askConsent?.({ name: p.name, host: new URL(p.network).host, word, cases: cases.length, surprise: true });
+    if (!agreed) return refuse(`You did not agree, so nothing was sent to ${p.name}.`);
+    const [judged] = await this.partnerState[id].link.read([{ name: "judge_cases", args: { word, cases: cases.map((c) => c.key) } }]);
+    here.surprise = judgeSurprise(space, here.meaning, cases, judged?.answers, here.answers);
+    this.changed();
+    return { ok: true, site: p.name, word, ...this.surpriseView(here.surprise, space) };
   }
 
   /** Judge one real room or dish by your meaning, not by the site's word. */
-  judgeOffer(partnerId, offer) {
-    const here = this.partnerState[partnerId].words[this.word];
-    const item = this.space.fill(offer.facts);
-    const mine = this.me.judge(item);
-    const theirs = here.meaning.judge({ ...item });
-    const fails = mine.verdict === NO ? this.space.parts.filter((p) => item[p.id] !== null && this.me.verdict(this.space.fill({ [p.id]: item[p.id] })) === NO).map((p) => p.id) : [];
-    const missing = this.space.parts.filter((p) => item[p.id] === null).map((p) => p.id);
-    const open = this.space.parts.filter((p) => item[p.id] !== null && this.me.verdict(this.space.fill({ [p.id]: item[p.id] })) === UNTESTED).map((p) => p.id);
-    const verdict = fails.length || mine.verdict === NO ? "no" : missing.length ? "ask" : open.length ? "unknown" : "fits";
+  judgeOffer(partnerId, offer, word = this.word) {
+    const here = this.partnerState[partnerId].words[word];
+    return this.judgeFacts(offer, word, here.meaning);
+  }
+
+  judgeFacts(offer, word, rule = null) {
+    const space = this.spaces[word]; const me = this.mine[word];
+    const item = offer.facts;
+    const one = (id) => me.verdict(space.fill({ [id]: item[id] }));
+    const ids = space.parts.map((p) => p.id);
+    const known = ids.filter((id) => item[id] !== null);
+    const missing = ids.filter((id) => item[id] === null);
+    const fails = known.filter((id) => one(id) === NO);
+    const open = known.filter((id) => one(id) === UNTESTED);
+    const mine = me.judge(item);
+    const theirs = rule?.judge(item).verdict;
+    const combined = mine.verdict === NO && !fails.length ? space.harderParts(mine.because.case) : [];
+    const verdict = mine.verdict === NO ? "no" : missing.length ? "ask" : open.length ? "unknown" : "fits";
+    const limits = me.limits();
+    const close = known.filter((id) => one(id) === YES && onTheLine(space, id, item[id], limits[id] ?? null));
+    const hard = space.harderParts(item);
     return {
-      id: offer.id, name: offer.name, they_call_it: offer.called ? this.word : `not ${this.word}`, their_rule: theirs.verdict, verdict,
-      facts: this.space.parts.map((p) => ({ part: p.label, value: this.space.label(p.id, item[p.id]) })),
-      fails: fails.map((id) => `${this.space.part(id).label}: ${this.space.label(id, item[id])}`),
-      not_measured: missing.map((id) => this.space.part(id).label),
-      you_were_not_asked_about: open.map((id) => `${this.space.part(id).label}: ${this.space.label(id, item[id])}`),
+      id: offer.id, name: offer.name, they_call_it: offer.called ? word : `not ${word}`, their_rule: theirs, verdict,
+      label_breaks_their_rule: Boolean(offer.called && theirs === NO),
+      facts: space.parts.map((p) => ({ part: p.label, value: space.label(p.id, item[p.id]) })),
+      fails: fails.map((id) => `${space.part(id).label}: ${space.label(id, item[id])}`),
+      fails_together: combined.map((id) => space.words(id, item[id])),
+      all_at_once: verdict !== "fits" ? null : mine.verdict === YES || hard.length < 2 ? "yes" : "not asked",
+      case_key: verdict === "fits" ? space.key(item) : null,
+      on_the_line: close.map((id) => `${space.part(id).label.toLowerCase()}: they measured ${space.label(id, item[id])} and your limit is ${space.label(id, limits[id])}`),
+      cannot_be_right: (offer.doubts || []).map((d) => `${space.part(d.part).label}: they wrote ${d.value}`),
+      not_measured: missing.map((id) => space.part(id).label),
+      you_were_not_asked_about: open.map((id) => `${space.part(id).label}: ${space.label(id, item[id])}`),
     };
   }
 
@@ -340,10 +476,10 @@ export class Board {
     if (!here) return refuse(`Ask ${p.name} first.`, "partner");
     const offer = here.offers.find((o) => o.id === offerId);
     if (!offer) return refuse(`${p.name} offers: ${here.offers.map((o) => o.id).join(", ")}.`, "offer");
-    const way = this.me.toRule().yes_when[0];
+    const way = this.me.limits();
     if (!Object.keys(way).length) return refuse("Answer at least one question first, so there is a meaning to send.");
     const judged = this.judgeOffer(partnerId, offer);
-    if (judged.verdict === "no") return refuse(`${offer.name} does not fit what you mean: ${judged.fails.join(", ")}.`, "offer");
+    if (judged.verdict === "no") return refuse(`${offer.name} does not fit what you mean: ${[...judged.fails, ...(judged.fails_together.length ? [`${judged.fails_together.join(" and ")} together`] : [])].join(", ")}.`, "offer");
     return { ok: true, partner: p, offer, judged, way, terms: Object.entries(way).map(([id, upto]) => ({ part: id, label: this.space.part(id).label, value: upto, limit: this.space.promise(id, upto) })) };
   }
 
@@ -351,10 +487,67 @@ export class Board {
   async hold(partnerId, offerId) {
     const check = this.checkHold(partnerId, offerId);
     if (!check.ok) return check;
-    const link = this.partnerState[partnerId].link;
-    const result = await link.change({ name: "hold_on_meaning", args: { offer: offerId, word: this.word, terms: check.terms.map(({ part, value }) => ({ part, upto: String(value) })) } });
-    if (result?.ok) { this.partnerState[partnerId].held = { ...result, offer: check.offer.name }; this.changed(); }
-    return result;
+    const word = this.word; const here = this.partnerState[partnerId].words[word];
+    const result = await this.partnerState[partnerId].link.change({ name: "hold_on_meaning", args: { offer: offerId, word, terms: check.terms.map(({ part, value }) => ({ part, upto: String(value) })) } });
+    if (!result?.ok) return result ?? refuse(`${check.partner.name} gave no answer. Nothing is held.`);
+    // The site sends back a fingerprint of what it agreed to. It has to match what was sent.
+    const sent = await fingerprint({ offer: offerId, word, yes_when: [check.way] });
+    const agreed = result.terms_sha256 === sent;
+    const held = { offer: { id: offerId, name: check.offer.name, facts: check.offer.facts, called: check.offer.called, doubts: [] }, reference: short(result.reference, 40), way: check.way, mark: here.mark, on: this.today(), to_measure: (Array.isArray(result.to_measure) ? result.to_measure : []).slice(0, 12).map((m) => short(m, 60)), same_terms: agreed };
+    try { this.store?.setItem(`ff:held:${partnerId}:${word}`, JSON.stringify(held)); } catch { /* no storage: the hold shows until the tab closes */ }
+    (this.held ||= {})[`${partnerId}:${word}`] = held;
+    this.changed();
+    return { ...result, same_terms_as_sent: agreed, ...(agreed ? {} : { warning: `${check.partner.name} confirmed other terms than the ones you sent. Check with them before you rely on this.` }) };
+  }
+
+  heldRecord(partnerId, word) {
+    const at = `${partnerId}:${word}`;
+    if (this.held?.[at] !== undefined) return this.held[at];
+    let found = null;
+    try { found = JSON.parse(this.store?.getItem(`ff:held:${at}`) || "null"); } catch { /* a broken record is no record */ }
+    if (found) {
+      try {
+        const space = this.spaces[word];
+        found.offer = { ...found.offer, name: short(found.offer.name, 80), ...readFacts(space, found.offer.facts) };
+        for (const [id, upto] of Object.entries(found.way)) if (!space.sane(id, upto)) throw new Error("unreadable");
+      } catch { found = null; }
+    }
+    (this.held ||= {})[at] = found;
+    return found;
+  }
+
+  /**
+   * A hold is a promise about numbers, and both sides can move after it. This compares the
+   * hold with what you mean now, and with what the site says now if it was asked again.
+   */
+  heldView(partnerId, word = this.word) {
+    const held = this.heldRecord(partnerId, word);
+    if (!held) return null;
+    const space = this.spaces[word];
+    const now = this.partnerState[partnerId]?.words[word];
+    const limits = this.mine[word].limits();
+    const moved = [];
+    for (const { id, label } of space.parts) {
+      const was = held.way[id]; const is = limits[id];
+      if (was === is) continue;
+      if (was === undefined) moved.push(`${label.toLowerCase()}: you now say ${space.promise(id, is)}, and the hold says nothing`);
+      else if (is === undefined) moved.push(`${label.toLowerCase()}: the hold says ${space.promise(id, was)}, and you have no answer now`);
+      else moved.push(`${label.toLowerCase()}: the hold says ${space.promise(id, was)}, and you now say ${space.promise(id, is)}`);
+    }
+    const offer = now?.offers.find((o) => o.id === held.offer.id);
+    const site = [];
+    if (now && !offer) site.push(`${held.offer.name} is no longer on offer`);
+    if (offer) for (const { id, label } of space.parts) if (offer.facts[id] !== held.offer.facts[id]) site.push(`${label.toLowerCase()}: ${space.label(id, held.offer.facts[id])} when you held it, ${space.label(id, offer.facts[id])} now`);
+    const verdict = now && !offer ? "gone" : this.judgeFacts(offer || held.offer, word).verdict;
+    return { offer: held.offer.name, offer_id: held.offer.id, reference: held.reference, on: held.on, to_measure: held.to_measure, same_terms: held.same_terms, asked_again: Boolean(now), you_changed: moved, they_changed: site, their_rule_moved: Boolean(now && now.mark !== held.mark), still: verdict, needs_attention: verdict === "no" || verdict === "gone" || site.length > 0 || moved.length > 0 || !held.same_terms };
+  }
+
+  /** Drop the record on this page. A real site would also need to be told. */
+  dropHold(partnerId) {
+    (this.held ||= {})[`${partnerId}:${this.word}`] = null;
+    try { this.store?.removeItem(`ff:held:${partnerId}:${this.word}`); } catch { /* nothing stored */ }
+    this.changed();
+    return { ok: true };
   }
 
   /** Cases to put to an agent whose site publishes no rule. */

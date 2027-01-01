@@ -16,6 +16,8 @@ export async function review(items, fallback) {
   return App.dialog(`Hold the ${check.offer.name} on your meaning?`, [
     `${check.partner.name} will get these limits: ${check.terms.map((t) => `${t.label.toLowerCase()} ${t.limit}`).join(", ")}.`,
     missing.length ? `Nobody has measured: ${missing.join(", ").toLowerCase()}. They will be asked to.` : "Everything you named has been measured.",
+    ...(check.judged.all_at_once === "not asked" ? ["You said yes to each part of it, not yet to all of them together."] : []),
+    ...(check.judged.on_the_line.length ? [`On the line, ${check.judged.on_the_line.join("; ")}.`] : []),
     `${check.partner.name}'s own window opens next, and you confirm there.`,
   ], "Open their window", "Don't hold it");
 }

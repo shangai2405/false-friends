@@ -60,6 +60,25 @@ export class Space {
 
   isLevel(partId, value) { return this.part(partId).values.includes(value); }
 
+  /** Could this be a real measurement? A 0.8 cm door is a door given in metres. */
+  sane(partId, value) {
+    const part = this.part(partId);
+    if (part.values.includes(value)) return true;
+    if (!part.numeric || typeof value !== "number" || !Number.isFinite(value)) return false;
+    const [least, most] = part.sane || [0, Infinity];
+    return value >= least && value <= most;
+  }
+
+  /** Read one value from text or a number. Values between two levels are fine, nonsense is not. */
+  parse(partId, raw) {
+    const part = this.part(partId);
+    const level = part.values.find((v) => String(v) === String(raw));
+    if (level !== undefined) return level;
+    const value = part.numeric && ["string", "number"].includes(typeof raw) && String(raw).trim() ? Number(raw) : NaN;
+    if (!this.sane(partId, value)) throw new Error(`${part.label} has no level ${String(raw).slice(0, 40)}.`);
+    return value;
+  }
+
   /** The easiest case of all: everybody should accept it. */
   easiest() { return Object.fromEntries(this.parts.map((part) => [part.id, part.values[0]])); }
 
@@ -126,11 +145,9 @@ export class Space {
     const partial = {};
     for (const piece of String(key).split("&")) {
       const at = piece.indexOf("=");
-      const part = this.part(piece.slice(0, at));
-      const raw = piece.slice(at + 1);
-      const value = part.values.find((v) => String(v) === raw);
-      if (value === undefined) throw new Error(`${part.label} has no level ${raw}.`);
-      partial[part.id] = value;
+      const id = piece.slice(0, at);
+      if (own(partial, id)) throw new Error(`${this.part(id).label} is given twice.`);
+      partial[id] = this.parse(id, piece.slice(at + 1));
     }
     return this.fill(partial);
   }
@@ -181,7 +198,8 @@ export class RuleMeaning {
     this.info = info;
     const ways = Array.isArray(rule?.yes_when) ? rule.yes_when : [rule?.yes_when];
     if (!ways.length || ways.some((way) => !way || typeof way !== "object")) throw new Error("A rule needs yes_when.");
-    for (const way of ways) for (const [id, upto] of Object.entries(way)) space.hardness(id, upto);
+    if (ways.length > 50) throw new Error("A rule has at most 50 ways to pass.");
+    for (const way of ways) for (const [id, upto] of Object.entries(way)) if (!space.sane(id, upto)) throw new Error(`The rule gives ${String(upto).slice(0, 40)} for ${space.part(id).label.toLowerCase()}, which cannot be read.`);
     this.ways = ways;
   }
 
@@ -235,6 +253,10 @@ export class AnswerMeaning {
     if (![YES, NO, UNSAID].includes(verdict)) throw new Error("An answer is yes, no or unsaid.");
     const full = this.space.fill(item);
     const key = this.space.key(full);
+    if (key === "easiest") {
+      if (verdict === NO) throw new Error("Everybody accepts the easiest case. If this is a no, the word needs another part.");
+      return [];
+    }
     this.answers = this.answers.filter((a) => a.key !== key);
     const clash = [];
     if (verdict !== UNSAID) {
@@ -270,7 +292,10 @@ export class AnswerMeaning {
     const part = this.space.part(partId);
     let lastYes = null;
     let firstNo = null;
-    for (const value of part.values) {
+    // A real room can be 76 cm wide, so an answer may lie between two levels.
+    const between = this.answers.map((a) => a.case[partId]).filter((v) => !part.values.includes(v));
+    const values = [...new Set([...part.values, ...between])].sort((a, b) => this.space.hardness(partId, a) - this.space.hardness(partId, b));
+    for (const value of values) {
       const verdict = this.verdict(this.space.fill({ [partId]: value }));
       if (verdict === YES) lastYes = value;
       if (verdict === NO && firstNo === null) firstNo = value;
@@ -280,11 +305,37 @@ export class AnswerMeaning {
 
   limit(partId) { const { lastYes, asked } = this.bounds(partId); return asked ? lastYes : null; }
 
-  /** The answers as a publishable rule. Parts never asked about stay out of it. */
-  toRule() {
+  /** The hardest value accepted in each part that was asked about, one part at a time. */
+  limits() {
     const way = {};
     for (const { id } of this.space.parts) { const limit = this.limit(id); if (limit !== null) way[id] = limit; }
-    return { yes_when: [way] };
+    return way;
+  }
+
+  /**
+   * The answers as a publishable rule. Parts never asked about stay out of it. When the
+   * limits were refused together, the rule lists only the combinations that were accepted.
+   */
+  toRule() {
+    const way = this.limits();
+    if (this.verdict(this.space.fill(way)) !== NO) return { yes_when: [way] };
+    const ids = Object.keys(way);
+    const yes = this.answers.filter((a) => a.verdict === YES).map((a) => a.case);
+    const top = yes.filter((a) => !yes.some((b) => b !== a && this.space.easierOrSame(a, b) && !this.space.easierOrSame(b, a)));
+    return { yes_when: (top.length ? top : [this.space.easiest()]).map((item) => Object.fromEntries(ids.map((id) => [id, item[id]]))) };
+  }
+
+  /** What two people both accept. A case is a yes only when both say yes, and a no when either does. */
+  static both(a, b) {
+    const { space } = a;
+    const out = new AnswerMeaning(space);
+    const pick = (m, verdict) => m.answers.filter((x) => x.verdict === verdict).map((x) => x.case);
+    for (const item of [...pick(a, NO), ...pick(b, NO)]) out.add(item, NO);
+    for (const x of pick(a, YES)) for (const y of pick(b, YES)) {
+      const shared = Object.fromEntries(space.parts.map(({ id }) => [id, space.hardness(id, x[id]) <= space.hardness(id, y[id]) ? x[id] : y[id]]));
+      if (space.key(shared) !== "easiest") out.add(shared, YES);
+    }
+    return out;
   }
 }
 
@@ -301,7 +352,7 @@ const mildest = (space, best, item) => {
  * gap: the listener says no, and the speaker's meaning never covers it.
  */
 export function compare(space, listener, speaker) {
-  const out = { cases: 0, agree: 0, untested: 0, other: 0, clash: 0, missed: 0, gap: 0, mildestClash: null, mildestMissed: null, mildestGap: null, clashParts: [], gapParts: [] };
+  const out = { cases: 0, agree: 0, untested: 0, other: 0, clash: 0, missed: 0, gap: 0, mildestClash: null, mildestMissed: null, mildestGap: null };
   for (const item of space.cases()) {
     out.cases += 1;
     const l = listener.verdict(item);
@@ -313,16 +364,22 @@ export function compare(space, listener, speaker) {
     else if (l === NO && s === UNSAID) { out.gap += 1; out.mildestGap = mildest(space, out.mildestGap, item); }
     else out.other += 1;
   }
+  return { ...out, ...clashes(space, listener, speaker) };
+}
+
+/** The first clash and the first gap in each part, one part at a time. Cheap enough for every redraw. */
+export function clashes(space, listener, speaker) {
+  const clashParts = []; const gapParts = [];
   for (const part of space.parts) {
     for (const value of part.values.slice(1)) {
       const item = space.fill({ [part.id]: value });
       if (listener.verdict(item) !== NO) continue;
       const s = speaker.verdict(item);
-      if (s === YES && !out.clashParts.some((c) => c.part === part.id)) out.clashParts.push({ part: part.id, case: item });
-      if (s === UNSAID && !out.gapParts.some((c) => c.part === part.id)) out.gapParts.push({ part: part.id, case: item });
+      if (s === YES && !clashParts.some((c) => c.part === part.id)) clashParts.push({ part: part.id, case: item });
+      if (s === UNSAID && !gapParts.some((c) => c.part === part.id)) gapParts.push({ part: part.id, case: item });
     }
   }
-  return out;
+  return { clashParts, gapParts };
 }
 
 /** The mildest case, part by part, on which two speakers give different verdicts. */
@@ -418,15 +475,164 @@ export function answersToCertify(tau, z = 1.6448536269514722) {
   return k;
 }
 
+/**
+ * Are your limits also fine all at once? "An 80 cm door is fine" and "a 58 cm bed is fine"
+ * do not settle a room with both. This asks about all of them in one room. If that is
+ * refused, it finds a smallest set that fails together, with QuickXplain (Junker, AAAI
+ * 2004) and the person as the solver: the search is replayed over the answers so far and
+ * stops at the first case nobody has answered.
+ */
+export function together(space, listener) {
+  const limits = listener.limits();
+  const ids = Object.keys(limits).filter((id) => space.hardness(id, limits[id]) > space.hardness(id, space.part(id).values[0]));
+  if (ids.length < 2) return { status: "none", parts: ids, case: null };
+  const at = (set) => space.fill(Object.fromEntries(set.map((id) => [id, limits[id]])));
+  const open = {};
+  const refused = (set) => {
+    const verdict = listener.verdict(at(set));
+    if (verdict === YES || verdict === NO) return verdict === NO;
+    open.parts = ids.filter((id) => set.includes(id));
+    throw open;
+  };
+  const search = (background, added, list) => {
+    if (added && refused(background)) return [];
+    if (list.length === 1) return list;
+    const half = Math.floor(list.length / 2);
+    const [one, two] = [list.slice(0, half), list.slice(half)];
+    const fromTwo = search([...background, ...one], one.length > 0, two);
+    const fromOne = search([...background, ...fromTwo], fromTwo.length > 0, one);
+    return [...fromOne, ...fromTwo];
+  };
+  try {
+    if (!refused(ids)) return { status: "fine", parts: ids, case: at(ids) };
+    const parts = search([], false, ids);
+    return { status: "clash", parts: ids.filter((id) => parts.includes(id)), case: at(parts) };
+  } catch (stop) {
+    if (stop !== open) throw stop;
+    return { status: "ask", parts: open.parts, case: at(open.parts), all: open.parts.length === ids.length };
+  }
+}
+
+/**
+ * Read what a site says it measured. A part it leaves out was not measured: it is never
+ * taken as the easiest case. A value that cannot be right is reported, not used.
+ */
+export function readFacts(space, raw) {
+  const facts = {}; const doubts = [];
+  for (const { id } of space.parts) {
+    const given = raw && typeof raw === "object" && own(raw, id) ? raw[id] : null;
+    facts[id] = null;
+    if (given === null || given === undefined) continue;
+    try { facts[id] = space.parse(id, given); } catch { doubts.push({ part: id, value: String(given).slice(0, 40) }); }
+  }
+  return { facts, doubts };
+}
+
+/** True when a value passes a limit, but by less than a tape measure can tell. */
+export function onTheLine(space, partId, value, limit) {
+  const part = space.part(partId);
+  if (!part.numeric || !part.tape || value === null || limit === null) return false;
+  const spare = space.hardness(partId, limit) - space.hardness(partId, value);
+  return value !== part.values[0] && spare >= 0 && spare < part.tape;
+}
+
+const RANK = { [NO]: 0, [UNSAID]: 1, [YES]: 2 };
+
+/** One verdict for each case that was asked. Extra, repeated and unreadable answers are left out. */
+function answersTo(asked, answers) {
+  const got = new Map(); const twice = [];
+  const wanted = new Set(asked);
+  for (const a of Array.isArray(answers) ? answers : []) {
+    if (!a || !wanted.has(a.key) || !own(RANK, a.verdict)) continue;
+    if (got.has(a.key)) { if (got.get(a.key) !== a.verdict) twice.push(a.key); } else got.set(a.key, a.verdict);
+  }
+  return { got, twice, unanswered: [...wanted].filter((key) => !got.has(key)) };
+}
+
 /** Does a site's code do what its published rule says? Compares verdicts case by case. */
-export function auditAnswers(space, rule, answers) {
+export function auditAnswers(space, rule, answers, asked = answers.map((a) => a.key)) {
+  const { got, twice, unanswered } = answersTo(asked, answers);
   const wrong = [];
-  for (const { key, verdict } of answers) {
+  for (const [key, verdict] of got) {
     const item = space.fromKey(key);
     const expected = rule.verdict(item);
     if (expected !== verdict) wrong.push({ key, case: item, published: expected, answered: verdict });
   }
-  return { checked: answers.length, wrong, bound: wilsonUpper(wrong.length, answers.length) };
+  return { checked: got.size, asked: new Set(asked).size, wrong, unanswered, twice, kept: got.size > 0 && !wrong.length && !unanswered.length && !twice.length };
+}
+
+/** A number from 0 up to 1 that a site cannot guess. */
+export const chance = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+
+/**
+ * Cases for a surprise check. A fixed test can be learned: car makers once wrote software
+ * that recognised the emission test. So the browser draws new cases after the site has
+ * published its rule and answered once: whole cases at random, with values between the
+ * levels, and some earlier cases again in another spelling.
+ */
+export function surpriseCases(space, { fresh = 45, echoes = 15, asked = [], between = true, random = chance } = {}) {
+  const any = (list) => list[Math.floor(random() * list.length)];
+  const value = (part) => {
+    const at = Math.floor(random() * part.values.length);
+    if (!between || !part.numeric || at === 0 || random() < 0.5) return part.values[at];
+    const mixed = part.values[at - 1] + (part.values[at] - part.values[at - 1]) * random();
+    const rounded = Math.round(mixed * 10) / 10;
+    return space.sane(part.id, rounded) ? rounded : part.values[at];
+  };
+  const spell = (item, full) => space.parts.filter(({ id, values }) => full || item[id] !== values[0]).map(({ id }) => `${id}=${item[id]}`).reverse().join("&");
+  const drawn = new Map();
+  for (let i = 0; i < fresh * 6 && drawn.size < fresh; i += 1) {
+    const item = Object.fromEntries(space.parts.map((part) => [part.id, value(part)]));
+    drawn.set(space.key(item), { key: space.key(item), case: item, of: null });
+  }
+  const again = new Map();
+  for (let i = 0; i < echoes * 6 && asked.length && again.size < echoes; i += 1) {
+    const of = any(asked); const item = space.fromKey(of); const key = spell(item, true);
+    if (!asked.includes(key)) again.set(key, { key, case: item, of });
+  }
+  const all = [...drawn.values(), ...[...again.values()].filter((a) => !drawn.has(a.key))];
+  for (let i = all.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  return all;
+}
+
+/**
+ * Read the answers to a surprise check. Four things can go wrong, and three of them show
+ * without knowing the right answer:
+ *   wrong    the code breaks the published rule on a random case
+ *   changed  the same case got another verdict than before
+ *   order    a harder case got a yes where an easier one got a no
+ *   unanswered
+ * With random cases, and only then, the Wilson bound says how often the code could still be
+ * wrong on cases drawn this way.
+ */
+export function judgeSurprise(space, rule, cases, answers, before = []) {
+  const { got, twice, unanswered } = answersTo(cases.map((c) => c.key), answers);
+  const first = new Map(before.map((a) => [a.key, a.verdict]));
+  const wrong = []; const changed = []; let fresh = 0;
+  for (const c of cases) {
+    if (!got.has(c.key)) continue;
+    const verdict = got.get(c.key);
+    if (c.of !== null) { if (first.has(c.of) && first.get(c.of) !== verdict) changed.push({ case: c.case, before: first.get(c.of), now: verdict }); continue; }
+    fresh += 1;
+    const published = rule ? rule.verdict(c.case) : verdict;
+    if (published !== verdict) wrong.push({ key: c.key, case: c.case, published, answered: verdict });
+  }
+  const known = [...cases.filter((c) => got.has(c.key)).map((c) => ({ case: c.case, verdict: got.get(c.key) })), ...before.map((a) => ({ case: space.fromKey(a.key), verdict: a.verdict }))];
+  let order = null;
+  for (const hard of known) for (const easy of known) {
+    if (RANK[hard.verdict] <= RANK[easy.verdict] || !space.easierOrSame(easy.case, hard.case) || space.key(easy.case) === space.key(hard.case)) continue;
+    const size = space.harderParts(hard.case).length;
+    if (!order || size < order.size) order = { easy: easy.case, hard: hard.case, easyVerdict: easy.verdict, hardVerdict: hard.verdict, size };
+  }
+  wrong.sort((a, b) => space.harderParts(a.case).length - space.harderParts(b.case).length || space.distance(a.case) - space.distance(b.case));
+  return { fresh, echoes: cases.filter((c) => c.of !== null && got.has(c.key)).length, wrong, changed, twice, order, unanswered, bound: wilsonUpper(wrong.length, fresh), kept: fresh > 0 && !wrong.length && !changed.length && !twice.length && !order && !unanswered.length };
+}
+
+/** A rule in words, made from its numbers and not from what the site says about itself. */
+export function ruleWords(space, rule) {
+  const ways = (Array.isArray(rule.yes_when) ? rule.yes_when : [rule.yes_when]).map((way) => space.parts.filter(({ id }) => own(way, id)).map(({ id, label }) => `${label.toLowerCase()}: ${space.promise(id, way[id])}`));
+  const silent = space.parts.filter(({ id }) => !ways.length || !(Array.isArray(rule.yes_when) ? rule.yes_when : [rule.yes_when]).some((way) => own(way, id))).map(({ label }) => label.toLowerCase());
+  return { says: ways.filter((w) => w.length).map((w) => w.join("; ")).join(", or "), silent };
 }
 
 /** SHA-256 of a meaning, over sorted keys, so a later visit can tell that it changed. */

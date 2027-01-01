@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import * as K from "../kit/meaning-kit.js";
 
 const load = (w) => new K.Space(JSON.parse(readFileSync(new URL(`../spaces/${w}.json`, import.meta.url))));
@@ -146,8 +147,8 @@ test("questions always end, and end with every clash found", () => {
       }
       assert.equal(me.conflicts.length, 0);
       for (const s of speakers) {
-        const real = K.compare(space, truth, s).clashParts.map((c) => c.part).sort();
-        const found = K.compare(space, me, s).clashParts.map((c) => c.part).sort();
+        const real = K.clashes(space, truth, s).clashParts.map((c) => c.part).sort();
+        const found = K.clashes(space, me, s).clashParts.map((c) => c.part).sort();
         assert.deepEqual(found, real);
       }
       counts.push(asked);
@@ -199,4 +200,14 @@ test("probes cover every part and stay within the limit", () => {
     assert.equal(new Set(p.map((c) => s.key(c))).size, p.length);
     assert.equal(new Set(p.flatMap((c) => s.harderParts(c))).size, s.parts.length);
   }
+});
+
+test("the build command passes honest code and stops a broken promise", () => {
+  const run = (word, site) => spawnSync(process.execPath, ["kit/meaning-audit.mjs", `spaces/${word}.json`, `partners/${site}/meanings.json`, `partners/${site}/js/house-rules.js`, "--seed", "7"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  assert.equal(run("accessible", "larkhill-house").status, 0);
+  assert.equal(run("vegetarian", "cafe-sorrel").status, 0);
+  const broken = run("gluten-free", "cafe-sorrel");
+  assert.equal(broken.status, 1);
+  assert.match(broken.stdout, /barley malt in the recipe: you promise no, your code says yes/);
+  assert.equal(run("vegetarian", "larkhill-house").status, 2);
 });

@@ -73,6 +73,11 @@ h2:focus { outline: none; }
 .question .small { color: var(--soft-ink); font-size: .95rem; }
 .question .done { font: 700 1.5rem/1.25 var(--head); }
 
+.combined { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 4px; display: grid; gap: 12px; }
+.ask-combined { font: 700 1.2rem/1.25 var(--head); }
+.combo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.question .combo svg { border: 1px solid var(--line); border-radius: 4px; }
+
 /* Where each one stops saying yes. */
 .band { background: var(--ground); padding: 52px 0 60px; }
 .band .intro, .plainband .intro { display: grid; gap: 10px; margin-bottom: 26px; }
@@ -123,7 +128,12 @@ h2:focus { outline: none; }
 .verdict.no { color: #a32f13; } .verdict.fits { color: var(--you); }
 .facts td.hit { background: var(--clash-soft); box-shadow: inset 3px 0 0 var(--clash); }
 .facts td.blank { background: var(--ground); font-style: italic; }
-.held { background: var(--you-soft); padding: 14px 16px; border-radius: 4px; }
+.facts .also { display: block; margin-top: 6px; font-size: .92rem; line-height: 1.35; color: var(--soft-ink); }
+.site-box .small { color: var(--soft-ink); font-size: .95rem; }
+.surprise { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; border-left: 4px solid var(--speaker); padding-left: 14px; }
+.surprise p { flex: 1 1 24em; }
+.held { background: var(--you-soft); padding: 14px 16px; border-radius: 4px; display: grid; gap: 8px; }
+#self-check { display: grid; gap: 10px; }
 
 /* For site owners. */
 .maker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 34px; }

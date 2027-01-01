@@ -33,10 +33,7 @@ export function checkHold(args) {
   const offer = SITE.offers.find((o) => o.id === args.offer);
   const way = {};
   for (const { part, upto } of args.terms) {
-    const found = space.byId.get(part);
-    const value = found?.values.find((v) => String(v) === upto);
-    if (value === undefined) return { ok: false, reason: `"${part}: ${upto}" is not a case we know.` };
-    way[part] = value;
+    try { way[part] = space.parse(part, upto); } catch { return { ok: false, reason: `"${part}: ${upto}" is not a case we know.` }; }
   }
   const meaning = new RuleMeaning(space, { yes_when: [way] });
   const facts = offer.facts[args.word];

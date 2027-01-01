@@ -1,8 +1,11 @@
 // Draws the page from the board's state, and sends every click to the board.
 import { Board, WORDS, YES, NO, UNSAID, UNTESTED } from "./board.js";
-import { RuleMeaning, splits } from "../kit/meaning-kit.js";
+import * as KIT from "../kit/meaning-kit.js";
+import { selfCheck } from "./self-check.js";
 import { drawCase } from "./scenes.js";
 import { PARTNERS } from "../site.config.js";
+
+const { RuleMeaning, splits } = KIT;
 
 const $ = (id) => document.getElementById(id);
 /** Make an element. Text is always set as text, never as HTML. */
@@ -41,8 +44,11 @@ export class App {
     board.openHash(location.hash);
     board.listeners.add(App.render);
     window.addEventListener("hashchange", () => board.openHash(location.hash));
+    // Another tab of this page changed the answers: both tabs show the same ones.
+    window.addEventListener("storage", (e) => { if (e.key?.startsWith("ff:") && WORDS.includes(e.key.slice(3))) board.reload(e.key.slice(3)); });
     $("forget").addEventListener("click", App.confirmForget);
     $("maker-save").addEventListener("click", App.saveMaker);
+    $("self-check-run").addEventListener("click", App.testPage);
     App.render();
     return App.page;
   }
@@ -97,13 +103,15 @@ export class App {
     const { space } = board;
     const q = board.question();
     const box = $("question");
+    if (board.incoming?.word === board.word) { box.replaceChildren(App.linkChoice(board)); return; }
     if (q) {
       const say = (verdict) => () => { const focus = document.activeElement?.closest("#question"); board.answer(q.key, verdict); if (focus) box.querySelector("button")?.focus({ preventScroll: true }); };
       box.replaceChildren(drawing(space, q.case), el("div", { class: "text" },
         el("p", { class: "case" }, `${cap(q.words)}.`),
         el("p", {}, q.silent ? `Nobody on the left says a word about this, so nobody will warn you. ${space.data.ask}` : space.data.ask),
         el("div", { class: "answers" }, el("button", { type: "button", class: "button main", on: { click: say(YES) } }, "Yes"), el("button", { type: "button", class: "button main", on: { click: say(NO) } }, "No"), el("button", { type: "button", class: "plain", on: { click: () => board.skip(q.key) } }, "Not sure")),
-        el("p", { class: "small" }, q.answered ? `${q.answered} answered. ` : `Answer as ${space.data.listener}, or for somebody you know. `, q.answered ? el("button", { type: "button", class: "plain", on: { click: () => board.undo() } }, "Take back the last answer") : "")));
+        board.replaced.length ? el("p", { class: "small" }, `Your last answer replaced an earlier one: ${list(board.replaced.map((r) => `${r.verdict} to ${space.describe(r.case)}`))}.`) : null,
+        el("p", { class: "small" }, q.answered ? `${q.answered} answered. ` : `Answer as ${space.data.listener}, or for somebody you know. `, q.answered ? el("button", { type: "button", class: "plain", on: { click: () => board.undo() } }, "Take back the last answer") : ""), App.putBack(board)));
       return;
     }
     const broken = board.results().filter((r) => r.clashParts.length);
@@ -111,7 +119,37 @@ export class App {
     box.replaceChildren(worst ? drawing(space, worst.clashParts[0].case) : drawing(space, space.easiest()), el("div", { class: "text" },
       el("p", { class: "done" }, broken.length ? `${broken.length} of ${board.voices.length} use the word for something you would refuse.` : `Nobody here says ${board.word} where you would say no.`),
       el("p", {}, broken.length ? "Below: the exact case for each one, and the question to ask instead." : "That holds for the cases you answered, one part at a time."),
-      el("div", { class: "answers" }, el("a", { class: "button main", href: "#breaks-title" }, "See what to ask"), el("button", { type: "button", class: "plain", on: { click: () => board.undo() } }, "Take back the last answer"))));
+      el("div", { class: "answers" }, el("a", { class: "button main", href: "#breaks-title" }, "See what to ask"), el("button", { type: "button", class: "plain", on: { click: () => board.undo() } }, "Take back the last answer")),
+      App.combined(board), App.putBack(board)));
+  }
+
+  /** Every limit is fine alone. Ask once about all of them in one room or dish. */
+  static combined(board) {
+    const { space } = board;
+    const t = board.together();
+    if (t.status === "none" || t.skipped) return null;
+    const pictures = el("div", { class: "combo" }, ...t.parts.map((part) => drawing(space, t.case, { part })));
+    if (t.status === "fine") return el("div", { class: "combined" }, el("p", {}, `You also said yes to all your limits in one ${space.data.thing}.`));
+    if (t.status === "clash") return el("div", { class: "combined" }, el("p", { class: "ask-combined" }, "Not these together"), pictures, el("p", {}, `${cap(space.describe(t.case))}. Each one alone is fine for you, so say it to the place: the word will not.`));
+    const q = board.extraQuestion();
+    const say = (verdict) => () => { board.answer(q.key, verdict); $("question").querySelector(".combined button")?.focus({ preventScroll: true }); };
+    return el("div", { class: "combined" }, el("p", { class: "ask-combined" }, q.ask), pictures, el("p", {}, `${cap(q.words)}.`),
+      el("div", { class: "answers" }, el("button", { type: "button", class: "button", on: { click: say(YES) } }, "Yes, together"), el("button", { type: "button", class: "button", on: { click: say(NO) } }, "Not together"), el("button", { type: "button", class: "plain", on: { click: () => board.skip(q.key) } }, "Skip this")));
+  }
+
+  /** A link brought somebody's answers, and there are some here already. Never overwrite them. */
+  static linkChoice(board) {
+    const n = board.incoming.meaning.answers.length;
+    const take = (choice) => ({ click: () => { board.takeLink(choice); history.replaceState(null, "", `#${board.word}`); } });
+    return el("div", { class: "text" },
+      el("p", { class: "done" }, "This link brings somebody's answers."),
+      el("p", {}, `It has ${n} answer${n === 1 ? "" : "s"} about "${board.word}", and you have ${board.me.answers.length} of your own. Going together? Combine them: the page then says yes only where both of you do.`),
+      el("div", { class: "answers" }, el("button", { type: "button", class: "button main", on: take("combine") }, "Combine with mine"), el("button", { type: "button", class: "button", on: take("use") }, "Use theirs instead"), el("button", { type: "button", class: "plain", on: take("keep") }, "Keep only mine")));
+  }
+
+  static putBack(board) {
+    const old = board.before[board.word];
+    return old ? el("p", { class: "small" }, old.how === "combine" ? "These are the answers of two people. A case is a yes only where both said yes. " : "These answers came from a link. ", el("button", { type: "button", class: "plain", on: { click: () => board.putBack() } }, "Put my own back")) : null;
   }
 
   static renderLimits(board) {
@@ -188,22 +226,29 @@ export class App {
 
   // ---- other sites ----
 
-  static async ask(id) {
-    if (App.busy[id]) return;
-    App.busy[id] = true; App.errors[id] = ""; App.render();
+  /** Run one question to a site. Errors and progress belong to the site and the word. */
+  static async run(id, job) {
+    const at = `${id}:${App.page.word}`;
+    if (App.busy[at]) return;
+    App.busy[at] = true; App.errors[at] = ""; App.render();
     try {
-      const result = await App.page.askPartner(id);
-      if (!result.ok) App.errors[id] = result.reason;
-    } catch (error) { App.errors[id] = `No answer: ${error.message}`; }
-    App.busy[id] = false; App.render();
+      const result = await job();
+      if (!result.ok) App.errors[at] = result.reason;
+    } catch (error) { App.errors[at] = `No answer: ${error.message}`; }
+    App.busy[at] = false; App.render();
   }
 
+  static ask(id) { return App.run(id, () => App.page.askPartner(id)); }
+
+  static surprise(id) { return App.run(id, () => App.page.surprisePartner(id)); }
+
   static async hold(partnerId, offerId) {
-    App.errors[partnerId] = "";
+    const at = `${partnerId}:${App.page.word}`;
+    App.errors[at] = "";
     try {
       const result = await App.page.hold(partnerId, offerId);
-      if (!result.ok) App.errors[partnerId] = result.reason;
-    } catch (error) { App.errors[partnerId] = error.message; }
+      if (!result.ok) App.errors[at] = result.reason;
+    } catch (error) { App.errors[at] = error.message; }
     App.render();
   }
 
@@ -215,20 +260,48 @@ export class App {
   static siteBox(board, p) {
     const view = board.partnerView(p);
     const state = board.partnerState[p.id];
+    const at = `${p.id}:${board.word}`;
+    const { space } = board;
     const box = el("article", { class: "site-box", "aria-label": p.name }, el("header", {}, el("h3", {}, p.name), el("a", { href: p.page, target: "_blank", rel: "noopener" }, "Open its own site")));
     if (!view.asked) {
-      box.append(el("p", {}, `${p.what}. It calls every ${p.thing} below ${board.word}. Ask its code what that covers.`), el("div", { class: "row" }, el("button", { type: "button", class: "button main", disabled: App.busy[p.id], on: { click: () => App.ask(p.id) } }, App.busy[p.id] ? "Asking…" : `Ask ${p.name}`)));
+      box.append(el("p", {}, `${p.what}. It calls every ${p.thing} below ${board.word}. Ask its code what that covers.`), el("div", { class: "row" }, el("button", { type: "button", class: "button main", disabled: App.busy[at], on: { click: () => App.ask(p.id) } }, App.busy[at] ? "Asking…" : `Ask ${p.name}`)));
     } else {
+      const { audit, surprise } = state.words[board.word];
       box.append(el("p", {}, el("strong", {}, "It means: "), view.says));
-      const { audit } = state.words[board.word];
-      const broken = audit.wrong.reduce((best, w) => (!best || board.space.harderParts(w.case).length < board.space.harderParts(best.case).length ? w : best), null);
-      box.append(broken ? el("p", {}, el("strong", {}, "Its code breaks its promise. "), `Its published rule says ${App.verdictWord(broken.published)} to ${board.space.describe(broken.case)}. Its code said ${App.verdictWord(broken.answered)}. They disagree on ${audit.wrong.length} of ${audit.checked} test cases, so ask before you rely on the label.`)
-        : el("p", {}, `Its own code gave the same verdict as its published rule on all ${audit.checked} test cases.`));
+      box.append(el("p", { class: "small" }, view.its_rule_in_numbers ? `Its rule in numbers: ${view.its_rule_in_numbers}.` : "Its rule sets no numbers.", view.promises_nothing_about.length ? ` It promises nothing about: ${list(view.promises_nothing_about)}.` : ""));
+      const broken = audit.wrong.reduce((best, w) => (!best || space.harderParts(w.case).length < space.harderParts(best.case).length ? w : best), null);
+      box.append(broken ? el("p", {}, el("strong", {}, "Its code breaks its promise. "), `Its published rule says ${App.verdictWord(broken.published)} to ${space.describe(broken.case)}. Its code said ${App.verdictWord(broken.answered)}. They disagree on ${audit.wrong.length} of ${audit.checked} test cases, so ask before you rely on the label.`)
+        : audit.kept ? el("p", {}, `Its own code gave the same verdict as its published rule on all ${audit.checked} test cases.`)
+          : el("p", {}, el("strong", {}, "Its code did not answer every question. "), `It left out ${audit.unanswered.length} of ${audit.asked} test cases, so nothing is confirmed.`));
+      box.append(App.surpriseResult(board, p, surprise, App.busy[at]));
       if (view.changed_since_last_visit) box.append(el("p", {}, el("strong", {}, `It moved its line ${view.changed_since_last_visit.when}. `), view.changed_since_last_visit.cases.map((c) => `${cap(c.case)}: it said ${App.verdictWord(c.before)}, and now says ${App.verdictWord(c.now)}.`).join(" ")));
       box.append(App.offerTable(board, p, view));
-      if (state.held) box.append(el("p", { class: "held" }, `${state.held.offer} is held on your meaning. Reference ${state.held.reference}. ${state.held.to_measure?.length ? `They will measure first: ${list(state.held.to_measure.map((m) => m.toLowerCase()))}.` : ""}`));
     }
-    if (App.errors[p.id]) box.append(el("p", { role: "alert" }, App.errors[p.id]));
+    if (view.held) box.append(App.heldBox(board, p, view.held, App.busy[at]));
+    if (App.errors[at]) box.append(el("p", { role: "alert" }, App.errors[at]));
+    return box;
+  }
+
+  static surpriseResult(board, p, s, busy) {
+    const { space } = board;
+    const again = (label) => el("button", { type: "button", class: "button", disabled: busy, on: { click: () => App.surprise(p.id) } }, busy ? "Checking…" : label);
+    if (!s) return el("div", { class: "surprise" }, el("p", {}, "Everybody sends those same cases, so a site could learn them by heart. Your browser can draw new ones now."), again("Run a surprise check"));
+    const lines = [];
+    if (s.wrong.length) { const w = s.wrong[0]; lines.push(`It broke its published rule on ${s.wrong.length} of ${s.fresh} random cases. The mildest: ${space.describe(w.case)}. The rule says ${App.verdictWord(w.published)}, the code said ${App.verdictWord(w.answered)}.`); }
+    if (s.changed.length) lines.push(`It changed its answer on ${s.changed.length} of ${s.echoes} repeated cases, such as ${space.describe(s.changed[0].case)}: first ${App.verdictWord(s.changed[0].before)}, then ${App.verdictWord(s.changed[0].now)}.`);
+    if (s.order) lines.push(`It contradicts itself: ${App.verdictWord(s.order.hardVerdict)} to ${space.describe(s.order.hard)}, but ${App.verdictWord(s.order.easyVerdict)} to ${space.describe(s.order.easy)}, which is easier.`);
+    if (s.unanswered.length) lines.push(`It left ${s.unanswered.length} cases without an answer.`);
+    return el("div", { class: "surprise" }, el("p", {}, el("strong", {}, s.kept ? "It passed the surprise check. " : "It failed the surprise check. "), s.kept ? `On ${s.fresh} cases drawn at random by your browser its code kept to its rule, and ${s.echoes} earlier cases in another spelling got the same answers. At most ${Math.ceil(s.bound * 100)}% of cases like these could still break the rule (95% sure).` : lines.join(" ")), again("Draw new cases"));
+  }
+
+  /** A hold is a promise about numbers. Say what has moved on either side since. */
+  static heldBox(board, p, held, busy) {
+    const box = el("div", { class: "held" }, el("p", {}, `${held.offer} is held on your meaning. Reference ${held.reference}. ${held.to_measure.length ? `They will measure first: ${list(held.to_measure.map((m) => m.toLowerCase()))}.` : ""}`));
+    if (!held.same_terms) box.append(el("p", {}, el("strong", {}, "Check this hold. "), `${p.name} confirmed other terms than the ones you sent.`));
+    if (held.you_changed.length) box.append(el("p", {}, el("strong", {}, "You have changed your mind since. "), `${held.you_changed.map(cap).join(". ")}.`));
+    if (held.they_changed.length) box.append(el("p", {}, el("strong", {}, "They have changed something since. "), `${held.they_changed.map(cap).join(". ")}.`));
+    if (held.still === "no") box.append(el("p", {}, el("strong", {}, "It no longer fits what you mean. "), "Ask them for another one."));
+    box.append(el("div", { class: "row" }, el("button", { type: "button", class: "button", disabled: busy, on: { click: () => App.ask(p.id) } }, busy ? "Checking…" : "Check it again before you go"), el("button", { type: "button", class: "plain", on: { click: () => board.dropHold(p.id) } }, "Remove this record")));
     return box;
   }
 
@@ -239,9 +312,10 @@ export class App {
     const answered = board.me.answers.length > 0;
     const words = { fits: "Every part fits", no: "Not for you", ask: "Ask first", unknown: "You have not said" };
     const body = view.offers.map((offer) => {
+      const { facts } = board.partnerState[p.id].words[board.word].offers.find((o) => o.id === offer.id);
       const cells = space.parts.map((part, i) => {
         const fact = offer.facts[i];
-        const bad = offer.fails.some((f) => f.startsWith(`${part.label}:`));
+        const bad = offer.fails.some((f) => f.startsWith(`${part.label}:`)) || (offer.fails_together.length > 0 && offer.fails_together.includes(space.words(part.id, facts[part.id])));
         return el("td", { class: bad ? "hit" : fact.value === "not measured" ? "blank" : "", data: { part: part.label } }, fact.value);
       });
       const open = offer.you_were_not_asked_about[0];
@@ -250,22 +324,25 @@ export class App {
       if (!answered) action.append("Answer the questions first");
       else {
         action.append(el("span", { class: `verdict ${offer.verdict}` }, words[offer.verdict]));
-        if (offer.verdict === "no") action.append(offer.fails.join(", "));
+        if (offer.verdict === "no") action.append(offer.fails.length ? offer.fails.join(", ") : `${cap(list(offer.fails_together))} together`);
         if (offer.verdict === "ask") action.append(`Nobody measured: ${list(offer.not_measured.map((m) => m.toLowerCase()))}. `);
+        if (offer.cannot_be_right.length) action.append(el("span", { class: "also" }, `Cannot be right: ${offer.cannot_be_right.join(", ")}.`));
+        if (offer.verdict !== "no" && offer.on_the_line.length) action.append(el("span", { class: "also" }, `On the line, ${offer.on_the_line.join("; ")}. Ask them to measure again.`));
         if (offer.verdict === "unknown") action.append(`${open}. `, App.quickAnswer(board, p, offer, openPart));
         if (["fits", "ask"].includes(offer.verdict)) action.append(el("div", {}, el("button", { type: "button", class: "button", on: { click: () => App.hold(p.id, offer.id) } }, "Hold it on my meaning")));
+        if (offer.all_at_once === "not asked") action.append(el("span", { class: "also" }, "You said yes to each part, not yet to all of them together."), el("span", { class: "row" }, el("button", { type: "button", class: "plain", on: { click: () => board.answer(offer.case_key, YES) } }, "Fine together"), el("button", { type: "button", class: "plain", on: { click: () => board.answer(offer.case_key, NO) } }, "Not together")));
+        if (offer.all_at_once === "yes" && board.space.harderParts(facts).length > 1) action.append(el("span", { class: "also" }, "Also all together."));
       }
+      if (offer.label_breaks_their_rule) action.append(el("span", { class: "also" }, `They label it ${board.word}. Their own rule says no.`));
       return el("tr", {}, el("th", { scope: "row" }, offer.name), ...cells, action);
     });
     return el("table", { class: "facts" }, el("caption", { class: "hidden-text" }, `What ${p.name} calls ${board.word}, read by your meaning`), el("thead", {}, el("tr", {}, el("th", { scope: "col" }, cap(p.thing)), ...space.parts.map((part) => el("th", { scope: "col" }, part.label)), el("th", { scope: "col" }, "For you"))), el("tbody", {}, ...body));
   }
 
-  /** The real room has something you were never asked about, so ask about exactly that. */
+  /** The real room has something you were never asked about, so ask about exactly that value. */
   static quickAnswer(board, p, offer, part) {
-    const facts = board.partnerState[p.id].words[board.word].offers.find((o) => o.id === offer.id).facts;
-    const value = facts[part.id];
-    const level = part.values.find((v) => board.space.hardness(part.id, v) >= board.space.hardness(part.id, value)) ?? part.values[part.values.length - 1];
-    const key = board.space.key(board.space.fill({ [part.id]: level }));
+    const { facts } = board.partnerState[p.id].words[board.word].offers.find((o) => o.id === offer.id);
+    const key = board.space.key(board.space.fill({ [part.id]: facts[part.id] }));
     return el("span", { class: "row" }, el("button", { type: "button", class: "button", on: { click: () => board.answer(key, YES) } }, "Fine"), el("button", { type: "button", class: "button", on: { click: () => board.answer(key, NO) } }, "Not fine"));
   }
 
@@ -282,7 +359,8 @@ export class App {
     });
   }
 
-  static consent({ name, host, word, cases }) {
+  static consent({ name, host, word, cases, surprise }) {
+    if (surprise) return App.dialog(`Surprise check on ${name}?`, [`Your browser has just drawn ${cases} new cases for "${word}". This page will load ${name}'s files from ${host} again and run its code on them in a hidden frame.`, "It does not send your answers."], "Run it", "Don't run it");
     return App.dialog(`Contact ${name}?`, [`This page will load ${name}'s public files from ${host} and run its own code in a hidden frame.`, `It sends the word "${word}" and ${cases} made-up cases. It does not send your answers.`], "Ask them", "Don't ask");
   }
 
@@ -336,6 +414,24 @@ export class App {
     const mine = new RuleMeaning(space, { yes_when: [way] });
     const clashes = space.data.rulebooks.map((book) => ({ book, hit: splits(space, mine, new RuleMeaning(space, book)).find((s) => s.a === YES && s.b === NO) })).filter((x) => x.hit);
     $("maker-check").textContent = `${clashes.length ? clashes.map(({ book, hit }) => `${cap(book.spoken)} would refuse ${space.describe(hit.case)}.`).join(" ") : "No rulebook above refuses a case you accept."}${missing.length ? ` You promise nothing about: ${list(missing)}.` : ""}`;
+  }
+
+  // ---- the page tests itself ----
+
+  static testPage() {
+    const out = $("self-check"); const button = $("self-check-run");
+    button.disabled = true; out.textContent = "Testing…";
+    setTimeout(() => {
+      const seed = Math.floor(KIT.chance() * 1e9);
+      const r = selfCheck(KIT, WORDS.map((w) => App.page.spaces[w].data), { rounds: 60, seed });
+      const seen = r.breaks.filter((b) => b.noticed).length;
+      out.replaceChildren(
+        el("p", {}, el("strong", {}, r.wrong.length ? `${r.wrong.length} of ${r.count.toLocaleString("en")} checks failed. ` : `${r.count.toLocaleString("en")} checks, none wrong. `), `They used random rules, answers and rooms in ${(r.ms / 1000).toFixed(1)} seconds. Seed ${seed}.`),
+        ...r.wrong.slice(0, 3).map((w) => el("p", {}, `${w.name}: ${w.detail}`)),
+        el("p", {}, `Then the engine was broken in ${r.breaks.length} ways, and the checks noticed ${seen}:`),
+        el("ul", { class: "plain-list" }, ...r.breaks.map((b) => el("li", {}, `${b.name}: ${b.noticed ? "noticed" : "missed"}`))));
+      button.disabled = false; button.textContent = "Test it again";
+    }, 30);
   }
 
   static saveMaker() { App.download("meanings.json", App.makerDocument(App.page)); $("maker-note").textContent = "Saved."; }

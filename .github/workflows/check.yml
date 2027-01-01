@@ -1,0 +1,46 @@
+# Runs on every push and every night: the engine's tests with new random cases, the page in
+# a real Chrome, and the challenge's own conformance check on the live address.
+name: check
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: "17 21 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - name: The engine against its reference, with a new seed
+        run: node tests/reference.mjs 200
+      - name: Each demo business keeps its promise, except the one that is broken on purpose
+        run: |
+          node kit/meaning-audit.mjs spaces/accessible.json partners/larkhill-house/meanings.json partners/larkhill-house/js/house-rules.js
+          node kit/meaning-audit.mjs spaces/vegetarian.json partners/cafe-sorrel/meanings.json partners/cafe-sorrel/js/house-rules.js
+          ! node kit/meaning-audit.mjs spaces/gluten-free.json partners/cafe-sorrel/meanings.json partners/cafe-sorrel/js/house-rules.js
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web, path: spec }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install playwright
+      - run: node tools/build.mjs --home http://localhost:8080 --larkhill http://127.0.0.1:8081 --sorrel http://127.0.0.1:8082 --spec spec
+      - run: |
+          node tools/serve.mjs &
+          sleep 2
+          python3 tests/browser/page.py
+          python3 tests/browser/agents.py
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node conformance/check_site.mjs https://shangai2405.github.io/false-friends/

@@ -49,6 +49,10 @@ with sync_playwright() as p:
     print('--- turn 3: ask partner code, yes')
     def yes(): pg.wait_for_selector('#consent[open]'); pg.get_by_role('button',name="Ask them").click()
     plan.update(interpreter=[tool('surveyor',{'request':'accessible, Larkhill House'})],surveyor=[tool('website_ask_partner',{'partner':'larkhill-house'})]); turn('Ask Larkhill',yes)
+    print('--- turn 3b: surprise check')
+    def run(): pg.wait_for_selector('#consent[open]'); pg.get_by_role('button',name='Run it',exact=True).click()
+    plan.update(interpreter=[tool('surveyor',{'request':'accessible, does Larkhill House keep its word?'})],surveyor=[tool('website_surprise_partner',{'partner':'larkhill-house'})]); turn('Do they keep their word?',run)
+    assert any('"kept_its_rule":true' in c[2].replace(' ','') for c in calls), calls
     print('--- turn 4: partner agent, runtime consent card')
     def allow(): pg.wait_for_selector('.ns-consent button'); print('CARD',pg.inner_text('.ns-consent').replace('\n',' | ')); pg.locator('.ns-consent button',has_text='Allow').first.click()
     plan.update(interpreter=[tool('surveyor',{'request':'x'})],surveyor=[tool('larkhill_house',{'request':'Is there a lift to the Orchard Room?'})],partner=[tool('website_list_offers',{'word':'accessible'})]); turn('Ask their agent',allow)
