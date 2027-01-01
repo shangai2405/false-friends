@@ -29,8 +29,9 @@ export class Board {
   }
 
   async load(read) {
-    for (const word of WORDS) {
-      const space = new Space(await read(word));
+    const files = await Promise.all(WORDS.map((word) => read(word)));
+    for (const [i, word] of WORDS.entries()) {
+      const space = new Space(files[i]);
       this.spaces[word] = space;
       this.speakers[word] = space.data.rulebooks.map((book) => ({ id: book.id, name: book.name, spoken: book.spoken, short: book.short, type: "rulebook", meaning: new RuleMeaning(space, book, book), says: book.says, source: book.source, where: book.where, book: book.book }));
       this.mine[word] = new AnswerMeaning(space);

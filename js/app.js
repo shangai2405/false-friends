@@ -35,6 +35,7 @@ export class App {
   static busy = {};
   static errors = {};
   static maker = {};
+  static chatShown = false;
 
   static async start() {
     let store = null;
@@ -49,8 +50,19 @@ export class App {
     $("forget").addEventListener("click", App.confirmForget);
     $("maker-save").addEventListener("click", App.saveMaker);
     $("self-check-run").addEventListener("click", App.testPage);
+    setTimeout(App.chatSettled, 20000);
     App.render();
     return App.page;
+  }
+
+  /**
+   * The form for site owners waits for the chat. On a slow line its name field used to come
+   * first, and a visitor's tool that looks for the message box typed into it.
+   */
+  static chatSettled() {
+    if (App.chatShown) return;
+    App.chatShown = true;
+    if (App.page) App.renderMaker(App.page);
   }
 
   /** Redraw, and keep what the visitor is looking at in place when content above it grows. */
@@ -373,6 +385,7 @@ export class App {
   // ---- for site owners ----
 
   static renderMaker(board) {
+    if (!App.chatShown) return;
     const { space } = board;
     const state = (App.maker[board.word] ||= { site: "Your site", limits: Object.fromEntries(space.parts.map((p) => [p.id, ""])) });
     const form = $("maker");

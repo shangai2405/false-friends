@@ -36,6 +36,11 @@ jobs:
           sleep 2
           python3 tests/browser/page.py
           python3 tests/browser/agents.py
+      - name: The challenge's check, also on a slow line
+        run: |
+          pkill -f serve.mjs; DELAY=700 node tools/serve.mjs &
+          sleep 2
+          node spec/conformance/check_site.mjs http://localhost:8080/ --local-site --scripted-only
   live:
     runs-on: ubuntu-latest
     steps:

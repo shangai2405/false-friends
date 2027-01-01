@@ -24,7 +24,7 @@ export async function review(items, fallback) {
 
 async function start() {
   try {
-    await App.ready;
+    // The chat does not wait for the page, and the page does not wait for the chat.
     const { boot } = await import("./runtime/index.js");
     const { engine } = await boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href });
     const fallback = engine.onActionConfirm;
@@ -35,5 +35,6 @@ async function start() {
     status.textContent = "The assistant could not load. Everything above still works.";
     console.error("Assistant startup failed", error);
   }
+  App.ready.then(App.chatSettled, App.chatSettled);
 }
 if (typeof window !== "undefined") await start();

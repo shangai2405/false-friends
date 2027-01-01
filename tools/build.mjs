@@ -42,6 +42,31 @@ function buildNetwork(out, name) {
   if (run.status !== 0) { console.error(run.stdout, run.stderr); process.exit(1); }
 }
 
+/** Every module a page loads, found by following its imports from the given files. */
+async function modules(folder, entries) {
+  const found = new Set(); const queue = entries.map((e) => path.join(folder, e));
+  while (queue.length) {
+    const file = queue.pop();
+    if (found.has(file)) continue;
+    let code;
+    try { code = await readFile(file, "utf8"); } catch { continue; }
+    found.add(file);
+    for (const [, one, two] of code.matchAll(/(?:^|[\n;}])\s*(?:import|export)\s[^;"']*?from\s*["'](\.[^"']+)["']|(?:^|[\n;}])\s*import\s*["'](\.[^"']+)["']/g)) queue.push(path.resolve(path.dirname(file), one || two));
+  }
+  return [...found].map((file) => path.relative(folder, file).split(path.sep).join("/")).sort();
+}
+
+/**
+ * Tell the browser about every file at once. Without this it learns of each file from the
+ * one before it, and on a slow first visit the chat took 14 seconds to appear.
+ */
+async function preload(folder, entries, data) {
+  const file = path.join(folder, "index.html"); const html = await readFile(file, "utf8");
+  const links = [...(await modules(folder, entries)).map((m) => `<link rel="modulepreload" href="${m}">`), ...data.map((d) => `<link rel="preload" href="${d}" as="fetch" crossorigin>`)];
+  if (!html.includes("</head>")) throw new Error("index.html has no head.");
+  await writeFile(file, html.replace("</head>", `  ${links.join("\n  ")}\n</head>`));
+}
+
 const meta = async (file) => { const t = await readFile(file, "utf8"); const q = /"sample_queries": \[([\s\S]*?)\]\s*\n/.exec(t)[1]; return { description: /"description": "([^"]*)"/.exec(t)[1], queries: JSON.parse(`[${q}]`) }; };
 
 await rm(dist, { recursive: true, force: true });
@@ -59,6 +84,7 @@ const network = fill(await read("network.template.hocon"), { LARKHILL: partners[
 await writeFile(path.join(dist, "false_friends.hocon"), network);
 const main = await meta(path.join(dist, "false_friends.hocon"));
 await manifest(dist, "false_friends", "interpreter", main.description, main.queries, "False Friends", [...toolsOf(network), "check_my_meaning"], [...new Set(partners.map((p) => new URL(p.network).origin))], "open", "#16284f");
+await preload(dist, ["js/app.js", "site.js", "site-actions.js", "runtime/index.js"], ["spaces/accessible.json", "spaces/gluten-free.json", "spaces/vegetarian.json", "agent-manifest.json", "false_friends.network.json"]);
 console.log("false_friends");
 buildNetwork(dist, "false_friends");
 
@@ -87,6 +113,7 @@ for (const c of configs) {
   const text = fill(await read("partners/shared/network.template.hocon"), { NAME: c.name, AGENT: c.agent, KIND: c.kind, THINGS: c.things, WORDS: c.words.map((w) => `\\"${w}\\"`).join(" and "), SAMPLES: c.samples.map((s) => JSON.stringify(s)).join(", ") }).replace(/"""[\s\S]*?"""/g, (t) => t.replaceAll('\\"', '"'));
   await writeFile(path.join(out, `${c.network}.hocon`), text);
   await manifest(out, c.network, c.agent, `Ask ${c.name} what it offers and what it means by its labels.`, c.samples, c.name, toolsOf(text), [], "closed", c.theme);
+  await preload(out, ["partner.js", "site.js", "site-actions.js", "runtime/index.js"], ["meanings.json", ...c.words.map((w) => `spaces/${w}.json`), "agent-manifest.json", `${c.network}.network.json`]);
   console.log(c.network);
   buildNetwork(out, c.network);
 }

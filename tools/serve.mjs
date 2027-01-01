@@ -1,5 +1,6 @@
 // Serves dist/ on this computer on three host and port pairs, so the sites are separate
 // origins as they are on the web: the main site, the hotel and the café.
+// DELAY=700 node tools/serve.mjs answers each file after about 700 ms, like a slow line.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -15,6 +16,7 @@ function serve(folder, host, port) {
     try {
       if (!full.startsWith(folder)) throw new Error("outside");
       const body = await readFile(full);
+      if (process.env.DELAY) await new Promise((done) => setTimeout(done, Number(process.env.DELAY) * (0.5 + Math.random())));
       response.writeHead(200, { "Content-Type": TYPES[path.extname(full)] || "application/octet-stream", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" }).end(body);
     } catch { response.writeHead(404, { "Content-Type": "text/plain", "Access-Control-Allow-Origin": "*" }).end("Not found"); }
   }).listen(port, "127.0.0.1", () => console.log(`http://${host}:${port}/`));

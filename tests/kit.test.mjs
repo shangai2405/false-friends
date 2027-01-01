@@ -133,7 +133,7 @@ test("questions always end, and end with every clash found", () => {
     const speakers = space.data.rulebooks.map((b) => new K.RuleMeaning(space, b));
     speakers.push(new K.RuleMeaning(space, randomRule(space, rng(5), 1)));
     const counts = [];
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 0; i < (process.env.QUICK ? 40 : 400); i += 1) {
       const truth = new K.RuleMeaning(space, randomRule(space, rand));
       const me = new K.AnswerMeaning(space);
       let asked = 0;
@@ -154,7 +154,7 @@ test("questions always end, and end with every clash found", () => {
       counts.push(asked);
     }
     counts.sort((a, b) => a - b);
-    summary[word] = { median: counts[200], most: counts[399], oneByOne: space.simpleCases().length };
+    summary[word] = { median: counts[counts.length >> 1], most: counts.at(-1), oneByOne: space.simpleCases().length };
   }
   console.log("questions needed:", JSON.stringify(summary));
 });
