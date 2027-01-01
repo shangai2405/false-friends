@@ -89,7 +89,9 @@ node tools/build.mjs --spec ../agentic-web --home http://localhost:8080 \
 node tools/serve.mjs
 ```
 
-Open http://localhost:8080/. The three sites run on three origins, as on the web.
+Open http://localhost:8080/. Here the three sites run on three separate origins. In the live
+demo the two businesses share one host with the main page; `--larkhill` and `--sorrel` build
+them for hosts of their own.
 
 ```shell
 npm test                            # 27 tests of the engine and the page's logic
