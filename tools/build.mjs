@@ -83,7 +83,7 @@ await writeFile(path.join(dist, "site.config.js"), `// Written by tools/build.mj
 const network = fill(await read("network.template.hocon"), { LARKHILL: partners[0].network, SORREL: partners[1].network });
 await writeFile(path.join(dist, "false_friends.hocon"), network);
 const main = await meta(path.join(dist, "false_friends.hocon"));
-await manifest(dist, "false_friends", "interpreter", main.description, main.queries, "False Friends", [...toolsOf(network), "check_my_meaning"], [...new Set(partners.map((p) => new URL(p.network).origin))], "open", "#16284f");
+await manifest(dist, "false_friends", "interpreter", main.description, main.queries, "False Friends", [...toolsOf(network), "check_my_meaning"], [...new Set(partners.map((p) => new URL(p.network).origin))], "open", "#000000");
 await preload(dist, ["js/app.js", "site.js", "site-actions.js", "runtime/index.js"], ["spaces/accessible.json", "spaces/gluten-free.json", "spaces/vegetarian.json", "agent-manifest.json", "false_friends.network.json"]);
 console.log("false_friends");
 buildNetwork(dist, "false_friends");

@@ -46,7 +46,7 @@ with sync_playwright() as p:
     n = answer_all(pg); ok("eight answers are enough", n == 8, n)
     ok("the result is unchanged", "2 of 4 use the word for something you would refuse." in pg.inner_text("#question"))
     ok("all limits are asked together", "all in one room?" in pg.inner_text("#question .combined"))
-    snap(pg, "1-together-question", "#question")
+    snap(pg, "1-together-question", ".stage")
 
     pg.locator("#site-list .site-box").first.get_by_role("button", name="Ask Larkhill House").click()
     ok("consent names the 29 cases", "29 made-up cases" in agree(pg, "Ask them"))
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         pg.locator(".combined").get_by_role("button", name="Not together" if "ramp" in text and "bed" in text else "Yes, together").click(); asked += 1; assert asked < 12
     clash = pg.inner_text(".combined")
     ok("the smallest refused set is found", "Not these together" in clash and "ramp" in clash and "bed" in clash and "door" not in clash, clash)
-    print("follow-up questions:", asked); snap(pg, "3-not-together", "#question")
+    print("follow-up questions:", asked); snap(pg, "3-not-together", ".stage")
     ok("the message names it", "Not all of these at once" in pg.inner_text("#note pre"))
 
     # Hold, reload, change your mind.
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     snap(pg, "4-held", ".held"); other.close()
 
     # A friend's link.
-    pg.goto("about:blank"); pg.goto(HOME + "#accessible:bed=53!y;bed=58!n;lip=1!y;door=85!y"); pg.wait_for_selector("text=This link brings somebody's answers."); snap(pg, "5-link", "#question")
+    pg.goto("about:blank"); pg.goto(HOME + "#accessible:bed=53!y;bed=58!n;lip=1!y;door=85!y"); pg.wait_for_selector("text=This link brings somebody's answers."); snap(pg, "5-link", ".stage")
     before = pg.evaluate("localStorage.getItem('ff:accessible')")
     pg.get_by_role("button", name="Combine with mine").click()
     you = pg.inner_text("#senses .you").lower(); ok("combined: the stricter line in each part", "door: 90 cm yes" in you and "height of the bed: 53 cm yes, 58 cm no" in you, you)
@@ -133,5 +133,5 @@ with sync_playwright() as p:
 
     # A phone.
     ctx, pg, errs = fresh(); pg.set_viewport_size({"width": 390, "height": 844}); answer_all(pg); pg.locator("#site-list").get_by_role("button", name="Ask Larkhill House").click(); agree(pg, "Ask them"); pg.wait_for_selector("#site-list .facts")
-    wide = pg.evaluate("document.documentElement.scrollWidth - innerWidth"); ok("nothing sticks out on a phone", wide <= 0, wide); snap(pg, "9-phone", "#question"); snap(pg, "10-phone-hotel", "#site-list .site-box"); ctx.close(); b.close()
+    wide = pg.evaluate("document.documentElement.scrollWidth - innerWidth"); ok("nothing sticks out on a phone", wide <= 0, wide); snap(pg, "9-phone", ".stage"); snap(pg, "10-phone-hotel", "#site-list .site-box"); ctx.close(); b.close()
 print(f"PASS: {len(done)} checks")

@@ -84,6 +84,7 @@ export class App {
     $("words").replaceChildren(...WORDS.map((word) => el("button", { type: "button", "aria-pressed": String(word === board.word), on: { click: () => { board.openWord(word); history.replaceState(null, "", `#${word}`); } } }, word)));
     App.renderEntry(board);
     App.renderQuestion(board);
+    App.renderTapes(board);
     App.renderLimits(board);
     App.renderBreaks(board);
     App.renderSites(board);
@@ -92,7 +93,7 @@ export class App {
 
   static renderEntry(board) {
     const { space } = board;
-    $("entry-head").replaceChildren(el("strong", {}, board.word), el("span", {}, space.data.ipa), el("i", {}, space.data.part_of_speech));
+    $("entry-head").replaceChildren(el("strong", {}, board.word), el("span", {}, `${space.data.part_of_speech}. In their own numbers:`));
     const senses = board.voices.map((v) => el("li", {},
       el("span", { class: "who" }, `${v.name}. `), v.says || v.meaning.info.says,
       el("span", { class: "src" }, v.type === "heard" ? `Heard, not published. ${v.contradictions.join(" ")}` : el("a", { href: v.source, target: "_blank", rel: "noopener" }, v.book), v.type === "rulebook" ? `, ${v.where}` : "")));
@@ -120,7 +121,7 @@ export class App {
       const say = (verdict) => () => { const focus = document.activeElement?.closest("#question"); board.answer(q.key, verdict); if (focus) box.querySelector("button")?.focus({ preventScroll: true }); };
       box.replaceChildren(drawing(space, q.case), el("div", { class: "text" },
         el("p", { class: "case" }, `${cap(q.words)}.`),
-        el("p", {}, q.silent ? `Nobody on the left says a word about this, so nobody will warn you. ${space.data.ask}` : space.data.ask),
+        el("p", {}, q.silent ? `Nobody here says a word about this, so nobody will warn you. ${space.data.ask}` : space.data.ask),
         el("div", { class: "answers" }, el("button", { type: "button", class: "button main", on: { click: say(YES) } }, "Yes"), el("button", { type: "button", class: "button main", on: { click: say(NO) } }, "No"), el("button", { type: "button", class: "plain", on: { click: () => board.skip(q.key) } }, "Not sure")),
         board.replaced.length ? el("p", { class: "small" }, `Your last answer replaced an earlier one: ${list(board.replaced.map((r) => `${r.verdict} to ${space.describe(r.case)}`))}.`) : null,
         el("p", { class: "small" }, q.answered ? `${q.answered} answered. ` : `Answer as ${space.data.listener}, or for somebody you know. `, q.answered ? el("button", { type: "button", class: "plain", on: { click: () => board.undo() } }, "Take back the last answer") : ""), App.putBack(board)));
@@ -167,41 +168,77 @@ export class App {
   static renderLimits(board) {
     const { space } = board;
     const rows = [{ name: "You", you: true, meaning: board.me }, ...board.voices];
-    const head = el("thead", {}, el("tr", {}, el("th", { scope: "col", style: "width:168px" }, el("span", { class: "hidden-text" }, "Who")), ...space.parts.map((p) => el("th", { scope: "col" }, p.label))));
-    const body = el("tbody", {}, ...rows.map((row) => el("tr", { class: row.you ? "row-you" : "" }, el("th", { scope: "row" }, row.name), ...space.parts.map((part) => App.limitCell(board, row, part)))));
+    const head = el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Who"), ...space.parts.map((p) => el("th", { scope: "col" }, p.label))));
+    const body = el("tbody", {}, ...rows.map((row) => el("tr", {}, el("th", { scope: "row" }, row.name), ...space.parts.map((part) => App.limitCell(board, row, part)))));
     $("limits").replaceChildren(el("caption", { class: "hidden-text" }, `The hardest case each one still calls ${board.word}`), head, body);
+  }
+
+  /** Where everybody stops in one part, as positions along its levels. */
+  static stops(board, part) {
+    const { space } = board;
+    const at = (meaning) => part.values.map((v) => meaning.verdict(space.fill({ [part.id]: v })));
+    const mine = at(board.me); const asked = board.me.bounds(part.id).asked;
+    const you = asked ? mine.lastIndexOf(YES) : null;
+    const refused = mine.indexOf(NO);
+    const voices = board.voices.map((v) => { const list = at(v.meaning); return { name: v.name, stop: list.lastIndexOf(YES), silent: list.slice(1).every((x) => x === UNSAID || x === UNTESTED) }; });
+    const spoken = voices.filter((v) => !v.silent);
+    const furthest = Math.max(0, you ?? 0, ...spoken.map((v) => v.stop));
+    return { you, refused, furthest, flags: part.values.map((_, i) => spoken.filter((v) => v.stop === i).map((v) => v.name)), silent: voices.filter((v) => v.silent).map((v) => v.name) };
+  }
+
+  /** One tape: it runs as far as anybody lets it, and turns to hazard stripes past your own stop. */
+  static tape(board, part, { across = false, now = null } = {}) {
+    const { space } = board;
+    const s = App.stops(board, part);
+    const reach = Math.max(s.furthest, now ?? 0);
+    const strip = el("div", { class: "strip" }, ...part.values.map((value, i) => el("span", { class: [i > s.furthest ? "beyond" : "", s.refused >= 0 && i >= s.refused && i <= s.furthest ? "danger" : "", s.you !== null && i <= s.you ? "mine" : "", i === now ? "now" : "", i === s.furthest ? "end" : ""].join(" ").trim() }, el("b", {}, space.label(part.id, value)))));
+    const flags = part.values.flatMap((_, i) => {
+      const names = s.flags[i]; const you = s.you === i;
+      if (!names.length && !you) return [];
+      return [el("div", { class: `flag${s.refused >= 0 && i >= s.refused ? " past" : ""}`, style: `--at:${i + 1}` }, you ? el("strong", { class: "me" }, "You") : null, names.length ? el("span", {}, list(names)) : null)];
+    });
+    return el("div", { class: `tape ${across ? "across" : "down"}`, style: `--n:${part.values.length};--reach:${reach + 1}` },
+      el("div", { class: "case-end" }, part.label), el("div", { class: "run" }, strip, ...flags),
+      s.silent.length ? el("p", { class: "silent" }, `${s.silent.length === board.voices.length ? "Nobody here mentions it" : `${list(s.silent)} never mention${s.silent.length > 1 ? "" : "s"} it`}.`) : null);
+  }
+
+  static renderTapes(board) {
+    const { space } = board;
+    const q = board.question();
+    const part = q ? space.part(space.harderParts(q.case)[0]) : space.part((board.breaks()[0] || { part: space.parts[0].id }).part);
+    $("ground").replaceChildren(App.tape(board, part, { across: true, now: q ? part.values.indexOf(q.case[part.id]) : null }));
+    $("tapes").replaceChildren(...space.parts.map((p) => App.tape(board, p)));
+    $("tapes").style.setProperty("--parts", space.parts.length);
   }
 
   static limitCell(board, row, part) {
     const { space } = board;
     let lastYes = null; let unsaid = false; let clash = null; let gap = false; let untested = 0;
-    const blocks = part.values.map((value) => {
+    for (const value of part.values) {
       const item = space.fill({ [part.id]: value });
       const verdict = row.meaning.verdict(item);
       const mine = board.me.verdict(item);
-      let kind = verdict === UNTESTED ? "untested" : verdict;
       if (verdict === YES) lastYes = value;
       if (verdict === UNSAID) unsaid = true;
       if (verdict === UNTESTED) untested += 1;
-      if (!row.you && mine === NO && verdict === YES) { kind = "clash"; clash ??= value; }
-      if (!row.you && mine === NO && verdict === UNSAID) { kind = "gap"; gap = true; }
-      return el("i", { class: kind === NO ? "" : kind, title: `${space.label(part.id, value)}: ${kind === "clash" ? "they say yes, you say no" : kind === "gap" ? "never mentioned, you say no" : kind === "unsaid" ? "never mentioned" : kind === "untested" ? "not asked" : verdict}` });
-    });
+      if (!row.you && mine === NO && verdict === YES) clash ??= value;
+      if (!row.you && mine === NO && verdict === UNSAID) gap = true;
+    }
     const label = lastYes === null ? "" : space.label(part.id, lastYes);
     let words;
     if (row.you) words = untested === part.values.length - 1 ? "not asked yet" : lastYes === part.values[part.values.length - 1] ? `yes, even ${label}` : `yes to ${label}`;
     else if (unsaid) words = gap ? "never mentioned: ask" : "never mentioned";
     else if (clash !== null) words = `yes to ${label}, you say no`;
     else words = lastYes === part.values[part.values.length - 1] ? `yes, even ${label}` : `yes to ${label}`;
-    return el("td", { data: { part: part.label } }, el("span", { class: "bar", "aria-hidden": "true" }, ...blocks), el("span", { class: `cell-note${clash !== null ? " bad" : ""}` }, words));
+    return el("td", {}, words);
   }
 
   static renderBreaks(board) {
     const { space } = board;
     const breaks = board.breaks();
     const answered = board.me.answers.length;
-    $("breaks-intro").textContent = !answered ? "Answer a few questions above. Each conflict shows up here, with a question that gets a useful answer."
-      : breaks.length ? "Each picture is the mildest case where the word fails you. Ask about the thing in the picture, not about the word."
+    $("breaks-intro").textContent = !answered ? "Answer a few questions at the top. Each conflict shows up here, with a question that gets a useful answer."
+      : breaks.length ? "Each picture is the mildest case where the word lets you down."
         : `So far nobody here says ${board.word} where you would say no.`;
     $("breaks").replaceChildren(...breaks.map((item) => {
       const words = space.describe(item.case);
@@ -209,13 +246,13 @@ export class App {
         : `${cap(list(item.who))} ${item.who.length > 1 ? "say" : "says"} ${board.word} for ${words}. You would not.`;
       return el("li", {}, drawing(space, item.case), el("div", { class: "what" },
         el("p", { class: "said" }, said),
-        el("p", { class: "instead" }, `Ask: "${board.askInstead(item.part)}"`),
+        el("p", { class: "instead" }, `“${board.askInstead(item.part)}”`),
         ...item.later.map((l) => el("p", { class: "also" }, `${cap(l.who)} says it from ${space.describe(l.case)} on.`))));
     }));
     const note = board.note();
     $("note").replaceChildren(...(note ? [
       el("h3", {}, "Send your meaning, not the word"),
-      el("p", {}, "This works in any email or chat, also where no agent is involved."),
+      el("p", {}, "For any email or chat, with or without an agent."),
       el("pre", {}, note),
       el("div", { class: "row" },
         el("button", { type: "button", class: "button main", on: { click: () => App.copy(note, "Message copied.") } }, "Copy the message"),

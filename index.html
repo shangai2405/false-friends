@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="preload" href="fonts/gentium-book-plus-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/site.css">
   <script type="module" src="js/app.js"></script>
   <script type="module" src="site.js"></script>
@@ -18,58 +18,59 @@
   <header class="top"><div class="wrap">
     <a class="brand" href="./">False Friends</a>
     <div class="words" role="group" aria-label="Choose a word" id="words"></div>
-    <nav aria-label="On this page"><a href="#sites">Ask real sites</a><a href="#assistant">Assistant</a><a href="#owners">For site owners</a><a href="#method">Method</a></nav>
+    <nav aria-label="On this page"><a href="#sites">Ask a site</a><a href="#assistant">Assistant</a><a href="#owners">For site owners</a><a href="#method">Method</a></nav>
   </div></header>
 
   <main id="main">
-    <section class="opening" aria-labelledby="headline"><div class="wrap">
-      <h1 id="headline">They both said accessible. They meant different doors.</h1>
-      <p class="lede">Two honest AI agents can agree on a word and still let you down. Answer a few cases, and see exactly where each one's meaning stops matching yours.</p>
-      <div>
-        <div class="entry-head" id="entry-head"></div>
+    <section class="opening" aria-labelledby="headline">
+      <div class="stage">
+        <div class="title">
+          <h1 id="headline">They both said accessible. They meant different doors.</h1>
+          <p class="lede">Two honest AI agents can agree on a word and still let you down. Find the exact point where that happens.</p>
+        </div>
+        <div class="question" id="question" aria-live="polite"></div>
+      </div>
+      <div class="ground" id="ground" aria-hidden="true"></div>
+    </section>
+
+    <section class="stops" aria-labelledby="limits-title"><div class="wrap">
+      <div class="intro">
+        <h2 id="limits-title">Where each one stops</h2>
+        <p>The further a tape runs out, the more they let pass. Past your own stop it turns to hazard stripes: they say yes, and you would say no.</p>
+      </div>
+      <div class="tapes" id="tapes" aria-hidden="true"></div>
+      <div class="hidden-text"><table id="limits"></table></div>
+      <div class="sources">
+        <h3 class="entry-head" id="entry-head"></h3>
         <ol class="senses" id="senses"></ol>
       </div>
-      <div class="question" id="question" aria-live="polite"></div>
     </div></section>
 
-    <section class="band" aria-labelledby="limits-title"><div class="wrap">
+    <section class="instead-band" aria-labelledby="breaks-title"><div class="wrap">
       <div class="intro">
-        <h2 id="limits-title">Where each one stops saying yes</h2>
-        <p>Each block is one real case, from easiest on the left to hardest on the right. A striped block is where somebody says the word to you and you would have said no.</p>
-      </div>
-      <table class="limits" id="limits"></table>
-      <ul class="legend" aria-label="What the blocks mean">
-        <li><span class="bar"><i class="yes"></i></span> they say yes</li>
-        <li class="row-you"><span class="bar"><i class="yes"></i></span> you say yes</li>
-        <li><span class="bar"><i class="clash"></i></span> they say yes, you say no</li>
-        <li><span class="bar"><i class="gap"></i></span> they never mention it, you say no</li>
-        <li><span class="bar"><i class="unsaid"></i></span> never mentioned</li>
-        <li><span class="bar"><i></i></span> no</li>
-      </ul>
-    </div></section>
-
-    <section class="plainband" aria-labelledby="breaks-title"><div class="wrap">
-      <div class="intro">
-        <h2 id="breaks-title">What to ask instead of the word</h2>
+        <h2 id="breaks-title">Ask this, not the word</h2>
         <p id="breaks-intro"></p>
       </div>
-      <ul class="breaks" id="breaks"></ul>
-      <div class="note" id="note"></div>
+      <div class="asking">
+        <ul class="breaks" id="breaks"></ul>
+        <div class="note" id="note"></div>
+      </div>
     </div></section>
 
-    <section class="band" id="sites" aria-labelledby="sites-title"><div class="wrap">
+    <section class="sites-band" id="sites" aria-labelledby="sites-title"><div class="wrap">
       <div class="intro">
-        <h2 id="sites-title">Ask the sites themselves</h2>
-        <p>A demo business, with an agentic website of its own. This page runs its code on concrete cases, then reads each room or dish by your meaning. No AI key is needed. Nothing is sent before you agree.</p>
+        <h2 id="sites-title">Put the site to the test</h2>
+        <p>A demo business with its own agentic website. This page runs that site's code, then reads each room or dish by your stops. No AI key, and nothing is sent before you agree.</p>
       </div>
       <div class="sites" id="site-list"></div>
     </div></section>
 
     <section class="assistant" id="assistant" aria-labelledby="assistant-heading"><div class="wrap">
-      <h2 id="assistant-heading">Ask the assistant</h2>
-      <p>Say it in your own words: "My chair is 68 cm wide and I can't lift over a lip." It fills in your meaning, explains any sense above, and can question the agent of any other agentic website you name.</p>
-      <p>Your messages and this page's data go to the AI provider you choose below. Everything above works without it.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page.</p>
+      <div class="intro">
+        <h2 id="assistant-heading">Say it in your own words</h2>
+        <p>"My chair is 68 cm wide and I can't lift over a lip." Three agents turn that into stops, explain any rulebook, and question the agent of any site you name. What you type goes to the AI provider you choose.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page.</p>
+      </div>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
         <div data-ns-slot="settings"></div>
@@ -77,10 +78,10 @@
       </div>
     </div></section>
 
-    <section class="band" id="owners" aria-labelledby="owners-title"><div class="wrap">
+    <section class="owners" id="owners" aria-labelledby="owners-title"><div class="wrap">
       <div class="intro">
-        <h2 id="owners-title">Publish what your site means</h2>
-        <p>If your agent uses one of these words, say where your line is. Set it here, save the file as meanings.json, and any agent can check it before your guest arrives.</p>
+        <h2 id="owners-title">Run a site? Publish your stop.</h2>
+        <p>Set where your "yes" ends and save the file as meanings.json. Any agent can then check it before your guest arrives.</p>
       </div>
       <div class="maker">
         <form id="maker"></form>
@@ -88,54 +89,55 @@
           <pre class="code" id="maker-out" tabindex="0" aria-label="meanings.json"></pre>
           <div class="row"><button class="button main" type="button" id="maker-save">Download meanings.json</button><span class="toast" id="maker-note" role="status"></span></div>
           <p id="maker-check"></p>
-          <p>Then add two files to your bridge. The <a href="kit/README.md">kit guide</a> has the two lines of code, a command that compares two meanings in your build, and the file format.</p>
+          <p>Next, add two files to your bridge: the <a href="kit/README.md">kit guide</a> has the code, and two commands that fail your build when your line or your code drifts.</p>
         </div>
       </div>
     </div></section>
 
-    <section class="plainband" id="method" aria-labelledby="method-title"><div class="wrap">
-      <div class="intro"><h2 id="method-title">How it works, and what it cannot tell you</h2></div>
+    <section class="self-test" aria-labelledby="self-title"><div class="wrap">
+      <h2 id="self-title">Don't take our word for it</h2>
+      <div>
+        <p>Your browser can work out thousands of verdicts a second time with separate code. Then it breaks this page's engine on purpose, to show that the checks notice.</p>
+        <p><button class="button main" type="button" id="self-check-run">Test this page now</button></p>
+        <div id="self-check" role="status"></div>
+      </div>
+    </div></section>
+
+    <section class="method-band" id="method" aria-labelledby="method-title"><div class="wrap">
+      <h2 id="method-title">How it works, and where it ends</h2>
       <div class="method">
         <div>
-          <h3>A word is a line through cases</h3>
-          <p>"Accessible" splits doors into yes and no. Two speakers share a meaning when they split them in the same place. So the page never compares definitions. It compares verdicts on concrete cases, and looks for the mildest one where they differ.</p>
-          <p>Cases have an order: whoever refuses a 2 cm lip also refuses a 5 cm one. One answer settles everything beyond it. In our simulation of 400 random visitors, 8 answers or fewer found every conflict over "accessible", where asking case by case takes 24.</p>
+          <h3>A word is a stop on a tape</h3>
+          <p>"Accessible" splits doors into yes and no. Two speakers mean the same when they split them in the same place. So this page never compares definitions, only verdicts on cases.</p>
+          <p>Whoever refuses a 2 cm lip also refuses a 5 cm one, so one answer settles everything beyond it. In our simulation of 400 random visitors, 8 answers or fewer found every conflict over "accessible". Case by case takes 24.</p>
         </div>
         <div>
           <h3>Where the idea comes from</h3>
-          <p>In 2026, Schoenegger, Carlson, Schneider and Daly proposed testing agents on shared events to certify that they use a term alike: <a href="https://arxiv.org/abs/2602.16424">Verifiable Semantics for Agent-to-Agent Communication</a>. They report simulations and a small test with fine-tuned models, and leave open how two agents should settle a difference.</p>
-          <p>This site takes the next step on the open web. It adds a person's own meaning as the measure, finds the exact case instead of a rate, and turns it into a question to ask.</p>
+          <p>Schoenegger, Carlson, Schneider and Daly (2026) proposed testing agents on shared events to certify that they use a term alike: <a href="https://arxiv.org/abs/2602.16424">Verifiable Semantics for Agent-to-Agent Communication</a>.</p>
+          <p>They report simulations and a small test with fine-tuned models. This site puts a person's own meaning at the centre, finds the exact case instead of a rate, and turns it into a question.</p>
+          <h3>Your answers</h3>
+          <p>They stay in this browser. A shared link carries them after the # sign, which browsers do not send to any server. A business gets made-up cases, never your answers, until you hold something.</p>
+          <p><button class="plain" type="button" id="forget">Clear my answers for this word</button></p>
         </div>
         <div>
           <h3>What it cannot tell you</h3>
           <ul class="plain-list">
-            <li>It is not a legal check. It compares a few numbers from each rulebook, and each sense links to the page they come from.</li>
-            <li>It does not know whether a hotel measured its door correctly, or tells the truth.</li>
-            <li>"Never mentioned" means not in the sections we read. Another chapter may cover it.</li>
-            <li>A yes to a door and a yes to a bed is not a yes to both in one room. So the page asks once about all your limits together, and until you answer it only says that every part fits.</li>
-            <li>A surprise check is as random as your browser can make it. A site that sees who is asking could still treat this page better than others.</li>
-            <li>A value within 1 cm of your limit for a door or a bed, or 3 mm for a lip, is called "on the line". Those margins are our own estimate of what a tape measure can tell.</li>
-            <li>When a model reads a site's text or questions its agent, the result is marked as heard, not as a published rule.</li>
+            <li>Whether a place is legal. It compares a few numbers from each rulebook, and links to all of them.</li>
+            <li>Whether a hotel measured its door correctly, or tells the truth.</li>
+            <li>"Never mentioned" means not in the sections we read.</li>
+            <li>A yes to a door and a yes to a bed is not a yes to both in one room. The page asks about that once.</li>
+            <li>A site that sees who is asking could treat this page better than others.</li>
+            <li>"On the line" means within 1 cm of your stop for a door or a bed, and 3 mm for a lip. That is our own estimate of what a tape can tell.</li>
+            <li>What a model reads in a site's text is marked as heard, not as a published rule.</li>
           </ul>
-        </div>
-        <div>
-          <h3>Test this page yourself</h3>
-          <p>Your browser works out thousands of verdicts a second time, with separate code, and compares. Then it breaks the page's engine on purpose, one way at a time, to see whether the checks would notice.</p>
-          <p><button class="button" type="button" id="self-check-run">Test this page now</button></p>
-          <div id="self-check" role="status"></div>
-        </div>
-        <div>
-          <h3>What happens to your answers</h3>
-          <p>They stay in this browser. A shared link carries them after the # sign, which browsers do not send to any server. A demo business gets the word and a list of cases, never your answers, until you choose to hold a room on your meaning.</p>
-          <p><button class="plain" type="button" id="forget">Clear my answers for this word</button></p>
         </div>
       </div>
     </div></section>
   </main>
 
   <footer><div class="wrap">
-    <p>False Friends is open source. In language learning, a false friend is a word that looks the same in two languages and means different things.</p>
-    <p>Larkhill House and Café Sorrel are made up. The rulebook numbers are real and linked.</p>
+    <p>In language learning, a false friend is a word that looks the same in two languages and means different things.</p>
+    <p>Open source. Larkhill House and Café Sorrel are made up. The rulebook numbers are real and linked.</p>
   </div></footer>
   <dialog class="ask" id="consent" aria-labelledby="consent-title"></dialog>
 </body>
