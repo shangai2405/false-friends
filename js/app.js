@@ -47,7 +47,17 @@ export class App {
     return App.page;
   }
 
+  /** Redraw, and keep what the visitor is looking at in place when content above it grows. */
   static render() {
+    const middle = window.innerHeight / 2;
+    const anchor = [...document.querySelectorAll("main > section")].find((s) => { const r = s.getBoundingClientRect(); return r.top <= middle && r.bottom >= middle; });
+    const before = anchor?.getBoundingClientRect().top;
+    App.draw();
+    const moved = anchor ? anchor.getBoundingClientRect().top - before : 0;
+    if (Math.abs(moved) > 1 && window.scrollY > 0) window.scrollBy({ top: moved, behavior: "instant" });
+  }
+
+  static draw() {
     const board = App.page;
     const { space } = board;
     document.title = `${cap(board.word)}: False Friends`;
