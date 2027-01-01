@@ -64,7 +64,7 @@ the open web and changes four things:
 - a small format, `meanings.json`, to publish where your line is;
 - two ready read actions for your bridge, so that any agent can test it;
 - `meaning-diff.mjs`, which fails your build when your line moves;
-- three open data files with real, linked numbers from seven rulebooks, in [`spaces/`](spaces/).
+- three open data files with real, linked numbers from nine rulebooks, in [`spaces/`](spaces/).
 
 The page has a form that writes `meanings.json` for you.
 
