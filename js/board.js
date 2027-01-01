@@ -261,6 +261,7 @@ export class Board {
       ...(here ? {
         says: here.published.says,
         code_matches_rule: here.audit.wrong.length === 0,
+        ...(here.audit.wrong.length ? { code_breaks_rule: here.audit.wrong.slice(0, 6).map((w) => ({ case: this.space.describe(w.case), published: w.published, code_said: w.answered })) } : {}),
         cases_checked: here.audit.checked,
         changed_since_last_visit: here.changed,
         offers: here.offers.map((o) => this.judgeOffer(p.id, o)),

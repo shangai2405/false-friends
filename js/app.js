@@ -220,8 +220,11 @@ export class App {
       box.append(el("p", {}, `${p.what}. It calls every ${p.thing} below ${board.word}. Ask its code what that covers.`), el("div", { class: "row" }, el("button", { type: "button", class: "button main", disabled: App.busy[p.id], on: { click: () => App.ask(p.id) } }, App.busy[p.id] ? "Asking…" : `Ask ${p.name}`)));
     } else {
       box.append(el("p", {}, el("strong", {}, "It means: "), view.says));
-      box.append(el("p", {}, view.code_matches_rule ? `Its own code gave the same verdict as its published rule on all ${view.cases_checked} test cases.` : `Its code and its published rule disagree on ${state.words[board.word].audit.wrong.length} of ${view.cases_checked} test cases. Trust the code, and ask why.`));
-      if (view.changed_since_last_visit) box.append(el("p", {}, el("strong", {}, `It moved its line ${view.changed_since_last_visit.when}. `), view.changed_since_last_visit.cases.map((c) => `${cap(c.case)} was ${App.verdictWord(c.before)}, now ${App.verdictWord(c.now)}.`).join(" ")));
+      const { audit } = state.words[board.word];
+      const broken = audit.wrong.reduce((best, w) => (!best || board.space.harderParts(w.case).length < board.space.harderParts(best.case).length ? w : best), null);
+      box.append(broken ? el("p", {}, el("strong", {}, "Its code breaks its promise. "), `Its published rule says ${App.verdictWord(broken.published)} to ${board.space.describe(broken.case)}. Its code said ${App.verdictWord(broken.answered)}. They disagree on ${audit.wrong.length} of ${audit.checked} test cases, so ask before you rely on the label.`)
+        : el("p", {}, `Its own code gave the same verdict as its published rule on all ${audit.checked} test cases.`));
+      if (view.changed_since_last_visit) box.append(el("p", {}, el("strong", {}, `It moved its line ${view.changed_since_last_visit.when}. `), view.changed_since_last_visit.cases.map((c) => `${cap(c.case)}: it said ${App.verdictWord(c.before)}, and now says ${App.verdictWord(c.now)}.`).join(" ")));
       box.append(App.offerTable(board, p, view));
       if (state.held) box.append(el("p", { class: "held" }, `${state.held.offer} is held on your meaning. Reference ${state.held.reference}. ${state.held.to_measure?.length ? `They will measure first: ${list(state.held.to_measure.map((m) => m.toLowerCase()))}.` : ""}`));
     }
@@ -229,7 +232,7 @@ export class App {
     return box;
   }
 
-  static verdictWord(v) { return v === YES ? "a yes" : v === NO ? "a no" : "not mentioned"; }
+  static verdictWord(v) { return v === YES ? "yes" : v === NO ? "no" : "nothing"; }
 
   static offerTable(board, p, view) {
     const { space } = board;
