@@ -1,0 +1,5 @@
+{ "id": "cafe-sorrel", "network": "cafe_sorrel", "agent": "sorrel_counter", "name": "Café Sorrel", "line": "Lunch from one small kitchen. Every label on the menu is ours.", "offers": "Today's menu", "kind": "a small café", "thing": "dish", "things": "its dishes", "words": ["gluten-free", "vegetarian"], "theme": "#7a3b12",
+  "what": "A small café with one kitchen",
+  "samples": ["Which dishes are gluten-free?", "Is the leek gratin vegetarian?", "What do you mean by gluten-free?"],
+  "css": ":root { --fg: #33241a; --bg: #ffffff; --main: #7a3b12; --tint: #f8ecd9; --rule: #dccab2; }",
+  "icon": "#7a3b12" }

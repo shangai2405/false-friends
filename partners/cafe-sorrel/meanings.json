@@ -1,0 +1,20 @@
+{
+  "format": "meanings/0.1",
+  "site": "Café Sorrel",
+  "words": {
+    "gluten-free": {
+      "space": "gluten-free@1",
+      "space_url": "./spaces/gluten-free.json",
+      "since": "2026-09-01",
+      "says": "No wheat, rye or barley in the recipe. Ordinary oats are fine. Everything fried shares one fryer. We have never had a dish tested by a lab.",
+      "yes_when": [{ "oats": "ordinary", "malt": "none", "pan": "shared" }]
+    },
+    "vegetarian": {
+      "space": "vegetarian@1",
+      "space_url": "./spaces/vegetarian.json",
+      "since": "2026-09-01",
+      "says": "No pieces of meat or fish. We count fish sauce as seasoning, we do not ask how a cheese was made, and everything shares one grill.",
+      "yes_when": [{ "egg": "egg", "cheese": "rennet", "gelatine": "none", "fish": "sauce", "stock": "none", "grill": "shared" }]
+    }
+  }
+}

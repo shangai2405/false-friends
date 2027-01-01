@@ -1,0 +1,35 @@
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 1.0625rem/1.55 "Atkinson Hyperlegible Next", Verdana, sans-serif; color: var(--fg); background: var(--bg); }
+h1, h2, h3 { line-height: 1.15; margin: 0; font-weight: 750; text-wrap: balance; }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); letter-spacing: -.02em; }
+h2 { font-size: 1.7rem; margin-bottom: 16px; } h3 { font-size: 1.2rem; }
+p { margin: 6px 0; max-width: 66ch; }
+.wrap { max-width: 940px; margin: 0 auto; padding: 0 22px; }
+.front { background: var(--main); color: #fff; padding: 64px 0 56px; }
+.front p { font-size: 1.2rem; }
+section { padding: 42px 0; }
+section + section { border-top: 1px solid var(--rule); }
+#offers { list-style: none; margin: 0; padding: 0; }
+#offers li { display: flex; justify-content: space-between; gap: 20px; padding: 16px 0; border-top: 1px solid var(--rule); }
+.side { text-align: right; display: grid; gap: 6px; justify-items: end; align-content: start; }
+.label { background: var(--tint); border: 1.5px solid var(--main); border-radius: 3px; padding: 1px 9px; font-weight: 600; font-size: .95rem; }
+#means { display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+#means ul { margin: 10px 0 0; padding-left: 1.1em; }
+a { color: inherit; }
+button { font: inherit; }
+footer { padding: 26px 0 40px; border-top: 1px solid var(--rule); font-size: .95rem; }
+#agent-app { --ns-font: inherit; --ns-bg: #fff; --ns-fg: var(--fg); --ns-primary: var(--main); --ns-accent: var(--main); --ns-border: var(--rule); --ns-panelbg: #fff; --ns-msgbg: var(--tint); --ns-muted: #55605a; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 560px; margin-top: 12px; }
+#agent-app.ns-composed-app [data-ns-slot="agents"] { margin-top: 12px; }
+#agent-app .ns-chat { background: #fff; }
+#agent-app input[type="checkbox"], #agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-header { flex-wrap: wrap; }
+.hold { max-width: 640px; margin: 0 auto; padding: 34px 24px; }
+.hold h1:focus { outline: none; }
+.hold h1 { font-size: 2rem; margin-bottom: 12px; }
+.hold table { border-collapse: collapse; width: 100%; margin: 20px 0; }
+.hold th, .hold td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.hold button { background: var(--main); color: #fff; border: 2px solid var(--main); border-radius: 4px; padding: 10px 18px; font-weight: 600; cursor: pointer; }
+.hold button.second { background: transparent; color: inherit; }

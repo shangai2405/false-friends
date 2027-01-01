@@ -1,0 +1,5 @@
+{ "id": "larkhill-house", "network": "larkhill_house", "agent": "larkhill_desk", "name": "Larkhill House", "line": "Three accessible rooms in an old house by the river.", "offers": "Our rooms", "kind": "a small hotel", "thing": "room", "things": "its rooms", "words": ["accessible"], "theme": "#1f5c4a",
+  "what": "A small hotel with three rooms",
+  "samples": ["Which of your rooms are accessible?", "How high is the bed in the Orchard Room?", "What do you mean by accessible?"],
+  "css": ":root { --fg: #1c2a25; --bg: #ffffff; --main: #1f5c4a; --tint: #e6f0ec; --rule: #c3d3cc; }",
+  "icon": "#1f5c4a" }

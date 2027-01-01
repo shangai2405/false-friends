@@ -1,0 +1,14 @@
+{
+  "name": "false-friends",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Do two agents mean the same thing by a word? An open agentic website that finds the mildest case where they part.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs"
+  }
+}

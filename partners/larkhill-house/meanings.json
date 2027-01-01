@@ -1,0 +1,14 @@
+{
+  "format": "meanings/0.1",
+  "site": "Larkhill House",
+  "words": {
+    "accessible": {
+      "space": "accessible@1",
+      "space_url": "./spaces/accessible.json",
+      "since": "2026-12-20",
+      "says": "Staff can get you in. We put out a ramp for the 12 cm front step, doors are 70 cm or wider, and a room with a bath still counts. We say nothing about the bed.",
+      "yes_when": [{ "lip": 12, "door": 70, "ramp": 12.5, "shower": "bath" }],
+      "previous": { "until": "2026-12-19", "yes_when": [{ "lip": 12, "door": 80, "ramp": 8.3, "shower": "bath" }] }
+    }
+  }
+}

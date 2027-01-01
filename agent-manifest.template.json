@@ -1,0 +1,12 @@
+{
+  "brand": "False Friends",
+  "networks": [{ "name": "false_friends", "front_man": "interpreter", "hocon": "./false_friends.network.json", "description": "", "tags": ["semantics", "interoperability", "accessibility", "food"], "sample_queries": [] }],
+  "llm_router": { "base_url": "https://api.otari.ai/api/v1", "mock": false, "byok_router": "https://api.otari.ai/api/v1" },
+  "allowed_peers": [],
+  "peer_policy": { "mode": "open", "deny_origins": [], "note": "A visitor may name any agentic website to question. Each contact needs the visitor's yes on a card that names the site. No site is contacted by itself." },
+  "agent_mcp": { "protocol": "nsdeploy-agent-mcp/v1", "network": "false_friends", "front_man": "interpreter", "available": false, "reason": "This is a static bundle; a public MCP facade requires an application host." },
+  "theme": { "primary": "#16284f" },
+  "linking": { "protocol": "nsdeploy-link/v1", "exports": [{ "network": "false_friends", "front_man": "interpreter", "aliases": ["false_friends", "interpreter"], "url": "false_friends" }], "imports": [], "link_updates": { "mode": "browser-local" } },
+  "deployment": { "mode": "static", "self_contained_runtime": true, "browser_mock": false, "direct_byok": true, "direct_mcp_requires_cors": true, "public_mcp_facade": false },
+  "actions": { "version": 1, "module": "./site-actions.js", "bridge": "./bridge/action-bridge.html", "agentTools": [] }
+}
