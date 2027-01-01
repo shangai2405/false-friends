@@ -1,0 +1,320 @@
+{
+ "id": "accessible@1",
+ "word": "accessible",
+ "ipa": "/əkˈsɛsɪbəl/",
+ "part_of_speech": "adjective, said of a hotel room",
+ "headline": [
+  "They both said ",
+  "accessible",
+  ". ",
+  "They meant different doors."
+ ],
+ "about": "A room a wheelchair user can get into, sleep in and wash in.",
+ "ask": "Would you still call the room accessible, for you?",
+ "thing": "room",
+ "easiest_words": "a level entrance, a wide door, no ramp, a low bed and a level shower",
+ "listener": "a wheelchair user",
+ "parts": [
+  {
+   "id": "lip",
+   "label": "Step or lip at the door",
+   "unit": "cm",
+   "scene": "lip",
+   "template": "a {v} cm lip at the door",
+   "levels": [
+    {
+     "v": 0,
+     "label": "level",
+     "case": "a level entrance"
+    },
+    {
+     "v": 1,
+     "label": "1 cm",
+     "case": "a 1 cm lip at the door"
+    },
+    {
+     "v": 1.5,
+     "label": "1.5 cm",
+     "case": "a 1.5 cm lip at the door"
+    },
+    {
+     "v": 2,
+     "label": "2 cm",
+     "case": "a 2 cm lip at the door"
+    },
+    {
+     "v": 3,
+     "label": "3 cm",
+     "case": "a 3 cm lip at the door"
+    },
+    {
+     "v": 5,
+     "label": "5 cm",
+     "case": "a 5 cm lip at the door"
+    },
+    {
+     "v": 12,
+     "label": "12 cm",
+     "case": "a 12 cm step, where staff put out a ramp"
+    }
+   ],
+   "question": "How high is the step or lip at the door? I can manage {limit} at most.",
+   "question_none": "Is the way in completely level? I need it level.",
+   "sane": [
+    0.2,
+    60
+   ],
+   "tape": 0.3
+  },
+  {
+   "id": "door",
+   "label": "Clear width of the door",
+   "unit": "cm",
+   "scene": "door",
+   "template": "a door {v} cm wide",
+   "levels": [
+    {
+     "v": 100,
+     "label": "100 cm",
+     "case": "a door 100 cm wide"
+    },
+    {
+     "v": 90,
+     "label": "90 cm",
+     "case": "a door 90 cm wide"
+    },
+    {
+     "v": 85,
+     "label": "85 cm",
+     "case": "a door 85 cm wide"
+    },
+    {
+     "v": 80,
+     "label": "80 cm",
+     "case": "a door 80 cm wide"
+    },
+    {
+     "v": 75,
+     "label": "75 cm",
+     "case": "a door 75 cm wide"
+    },
+    {
+     "v": 70,
+     "label": "70 cm",
+     "case": "a door 70 cm wide"
+    },
+    {
+     "v": 65,
+     "label": "65 cm",
+     "case": "a door 65 cm wide"
+    }
+   ],
+   "question": "How wide is the door opening, measured clear? I need {limit} at least.",
+   "sane": [
+    40,
+    250
+   ],
+   "tape": 1
+  },
+  {
+   "id": "ramp",
+   "label": "Slope of a 2 m ramp",
+   "unit": "%",
+   "scene": "ramp",
+   "template": "a 2 m ramp with a {v}% slope",
+   "levels": [
+    {
+     "v": 0,
+     "label": "no ramp",
+     "case": "no ramp"
+    },
+    {
+     "v": 5,
+     "label": "1 in 20",
+     "case": "a 2 m ramp that rises 1 in 20"
+    },
+    {
+     "v": 6,
+     "label": "6%",
+     "case": "a 2 m ramp with a 6% slope"
+    },
+    {
+     "v": 8.3,
+     "label": "1 in 12",
+     "case": "a 2 m ramp that rises 1 in 12"
+    },
+    {
+     "v": 10,
+     "label": "1 in 10",
+     "case": "a 2 m ramp that rises 1 in 10"
+    },
+    {
+     "v": 12.5,
+     "label": "1 in 8",
+     "case": "a 2 m ramp that rises 1 in 8"
+    }
+   ],
+   "question": "How steep is the ramp? I can manage {limit} at most.",
+   "question_none": "Is there a ramp on the way in? I need a way in without one.",
+   "sane": [
+    0.5,
+    40
+   ],
+   "tape": 0.3
+  },
+  {
+   "id": "bed",
+   "label": "Height of the bed",
+   "unit": "cm",
+   "scene": "bed",
+   "template": "a bed {v} cm high",
+   "levels": [
+    {
+     "v": 48,
+     "label": "48 cm",
+     "case": "a bed 48 cm high"
+    },
+    {
+     "v": 53,
+     "label": "53 cm",
+     "case": "a bed 53 cm high"
+    },
+    {
+     "v": 58,
+     "label": "58 cm",
+     "case": "a bed 58 cm high"
+    },
+    {
+     "v": 64,
+     "label": "64 cm",
+     "case": "a bed 64 cm high"
+    },
+    {
+     "v": 71,
+     "label": "71 cm",
+     "case": "a bed 71 cm high"
+    }
+   ],
+   "question": "How high is the top of the mattress? I can manage {limit} at most.",
+   "sane": [
+    30,
+    130
+   ],
+   "tape": 1
+  },
+  {
+   "id": "shower",
+   "label": "Edge of the shower",
+   "scene": "shower",
+   "levels": [
+    {
+     "v": "level",
+     "label": "level",
+     "case": "a shower with no edge"
+    },
+    {
+     "v": "2cm",
+     "label": "2 cm",
+     "case": "a shower with a 2 cm edge"
+    },
+    {
+     "v": "10cm",
+     "label": "10 cm",
+     "case": "a shower tray 10 cm high"
+    },
+    {
+     "v": "bath",
+     "label": "bath",
+     "case": "a bath instead of a shower"
+    }
+   ],
+   "question": "What is at the edge of the shower? I can manage: {limit}."
+  }
+ ],
+ "rulebooks": [
+  {
+   "id": "us",
+   "name": "United States",
+   "short": "US",
+   "book": "2010 ADA Standards, chapter 4",
+   "says": "A door 32 inches (81.5 cm) wide, a threshold of at most half an inch (1.3 cm), a ramp of at most 1 in 12.",
+   "yes_when": [
+    {
+     "lip": 1.3,
+     "door": 81.5,
+     "ramp": 8.34
+    }
+   ],
+   "unsaid_note": {
+    "bed": "The US Department of Justice has never set a bed height, NPR reported in December 2025.",
+    "shower": "Shower types are in chapter 6, which we did not compare."
+   },
+   "source": "https://www.access-board.gov/ada/chapter/ch04/",
+   "where": "404.2.3, 404.2.5, 405.2",
+   "spoken": "the United States"
+  },
+  {
+   "id": "uk",
+   "name": "England",
+   "short": "England",
+   "book": "Approved Document M, volume 2",
+   "says": "A door 80 cm wide in a new building, a threshold of at most 1.5 cm, a 2 m ramp of at most 1 in 12.",
+   "yes_when": [
+    {
+     "lip": 1.5,
+     "door": 80,
+     "ramp": 8.34
+    }
+   ],
+   "unsaid_note": {
+    "bed": "Not in the sections we compared.",
+    "shower": "Not in the sections we compared."
+   },
+   "source": "https://assets.publishing.service.gov.uk/media/60b0ea89d3bf7f43560e324a/Approved_Document_M_vol_2.pdf",
+   "where": "Tables 1 and 2, paragraph 2.7(e)",
+   "spoken": "England"
+  },
+  {
+   "id": "de",
+   "name": "Germany",
+   "short": "Germany",
+   "book": "DIN 18040-1:2010 (the German word is barrierefrei)",
+   "says": "A door 90 cm wide, a threshold of at most 2 cm and only if unavoidable, a ramp of at most 6%, a shower sunk by at most 2 cm.",
+   "yes_when": [
+    {
+     "lip": 2,
+     "door": 90,
+     "ramp": 6,
+     "shower": "2cm"
+    }
+   ],
+   "unsaid_note": {
+    "bed": "No bed height in the sections we compared."
+   },
+   "source": "https://www.bauministerium.bayern.de/assets/stmi/buw/baurechtundtechnik/planungsgrundlagen_barrierefreies_bauen.pdf",
+   "where": "4.3.3.1, 4.3.3.2, 4.3.8.2, 5.3.5",
+   "spoken": "Germany"
+  },
+  {
+   "id": "in",
+   "name": "India",
+   "short": "India",
+   "book": "Bureau of Indian Standards accessibility note",
+   "says": "A door 90 cm wide and a short ramp of at most 1 in 12.",
+   "yes_when": [
+    {
+     "door": 90,
+     "ramp": 8.34
+    }
+   ],
+   "unsaid_note": {
+    "lip": "The note gives no threshold height.",
+    "bed": "The note gives no bed height.",
+    "shower": "Not covered by the note."
+   },
+   "source": "https://www.services.bis.gov.in/php/BIS_2.0/trainings/dashboardnew/uploads/pwd_b_accessibility.docx",
+   "where": "Entrance and ramp sections",
+   "spoken": "India"
+  }
+ ]
+}

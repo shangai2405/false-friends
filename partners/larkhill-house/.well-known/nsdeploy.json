@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "larkhill_house",
+      "front_man": "larkhill_desk",
+      "aliases": [
+        "larkhill_house",
+        "larkhill_desk"
+      ],
+      "url": "larkhill_house"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

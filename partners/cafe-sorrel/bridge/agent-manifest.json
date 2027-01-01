@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "cafe_sorrel"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

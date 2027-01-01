@@ -1,0 +1,94 @@
+{
+  "brand": "False Friends",
+  "networks": [
+    {
+      "name": "false_friends",
+      "front_man": "interpreter",
+      "hocon": "./false_friends.network.json",
+      "description": "Tell it what a word means to you. It finds who uses the same word for something you would refuse, and what to ask instead.",
+      "tags": [
+        "semantics",
+        "interoperability",
+        "accessibility",
+        "food"
+      ],
+      "sample_queries": [
+        "My chair is 68 cm wide and I can't get over a lip. Who would call a room accessible that isn't, for me?",
+        "I have coeliac disease. Does gluten-free mean the same in the US and Australia?",
+        "Is egg vegetarian in India and in the UK?",
+        "Ask Larkhill House what it means by accessible, then tell me which room fits me.",
+        "Here is what a hotel wrote: 'Accessible rooms, just one small step at the entrance.' What is missing?",
+        "Is this hotel legally compliant?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://shangai2405.github.io"
+  ],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "A visitor may name any agentic website to question. Each contact needs the visitor's yes on a card that names the site. No site is contacted by itself."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "false_friends",
+    "front_man": "interpreter",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#000000"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "false_friends",
+        "front_man": "interpreter",
+        "aliases": [
+          "false_friends",
+          "interpreter"
+        ],
+        "url": "false_friends"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_board",
+      "explain_word",
+      "compare_two",
+      "check_my_meaning",
+      "hold_on_my_meaning",
+      "open_word",
+      "set_my_limit",
+      "answer_case",
+      "ask_partner",
+      "surprise_partner",
+      "get_probe_questions",
+      "record_site",
+      "check_my_meaning"
+    ]
+  }
+}

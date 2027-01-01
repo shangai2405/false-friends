@@ -1,0 +1,80 @@
+{
+  "brand": "Café Sorrel",
+  "networks": [
+    {
+      "name": "cafe_sorrel",
+      "front_man": "sorrel_counter",
+      "hocon": "./cafe_sorrel.network.json",
+      "description": "Ask Café Sorrel what it offers and what it means by its labels.",
+      "tags": [
+        "semantics",
+        "interoperability",
+        "accessibility",
+        "food"
+      ],
+      "sample_queries": [
+        "Which dishes are gluten-free?",
+        "Is the leek gratin vegetarian?",
+        "What do you mean by gluten-free?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This site calls no other site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "cafe_sorrel",
+    "front_man": "sorrel_counter",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#7a3b12"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "cafe_sorrel",
+        "front_man": "sorrel_counter",
+        "aliases": [
+          "cafe_sorrel",
+          "sorrel_counter"
+        ],
+        "url": "cafe_sorrel"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_meaning",
+      "judge_cases",
+      "list_offers",
+      "hold_on_meaning"
+    ]
+  }
+}

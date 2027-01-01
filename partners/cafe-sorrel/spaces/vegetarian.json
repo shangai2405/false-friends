@@ -1,0 +1,172 @@
+{
+ "id": "vegetarian@1",
+ "word": "vegetarian",
+ "ipa": "/ˌvɛdʒɪˈtɛəriən/",
+ "part_of_speech": "adjective, said of a dish",
+ "headline": [
+  "They both said ",
+  "vegetarian",
+  ". ",
+  "They meant different plates."
+ ],
+ "about": "Food a vegetarian guest would eat.",
+ "ask": "Would you still call the dish vegetarian, for you?",
+ "thing": "dish",
+ "easiest_words": "no egg, no animal rennet, no gelatine, no fish, no stock and a separate grill",
+ "listener": "a vegetarian guest",
+ "parts": [
+  {
+   "id": "egg",
+   "label": "Egg",
+   "scene": "egg",
+   "levels": [
+    {
+     "v": "none",
+     "label": "no egg",
+     "case": "no egg"
+    },
+    {
+     "v": "egg",
+     "label": "egg",
+     "case": "egg in the dish"
+    }
+   ],
+   "question": "Is there egg in it? I accept: {limit}."
+  },
+  {
+   "id": "cheese",
+   "label": "Cheese",
+   "scene": "cheese",
+   "levels": [
+    {
+     "v": "none",
+     "label": "no animal rennet",
+     "case": "cheese made without animal rennet"
+    },
+    {
+     "v": "rennet",
+     "label": "animal rennet",
+     "case": "cheese set with calf rennet"
+    }
+   ],
+   "question": "Was the cheese set with animal rennet? I accept: {limit}."
+  },
+  {
+   "id": "gelatine",
+   "label": "Gelatine",
+   "scene": "gelatine",
+   "levels": [
+    {
+     "v": "none",
+     "label": "none",
+     "case": "no gelatine"
+    },
+    {
+     "v": "gelatine",
+     "label": "gelatine",
+     "case": "gelatine in the dessert"
+    }
+   ],
+   "question": "Is there gelatine in it? I accept: {limit}."
+  },
+  {
+   "id": "fish",
+   "label": "Fish",
+   "scene": "fish",
+   "levels": [
+    {
+     "v": "none",
+     "label": "none",
+     "case": "no fish"
+    },
+    {
+     "v": "sauce",
+     "label": "fish sauce",
+     "case": "a spoon of fish sauce"
+    }
+   ],
+   "question": "Is there fish sauce or anchovy in it? I accept: {limit}."
+  },
+  {
+   "id": "stock",
+   "label": "Stock",
+   "scene": "stock",
+   "levels": [
+    {
+     "v": "none",
+     "label": "vegetable",
+     "case": "vegetable stock"
+    },
+    {
+     "v": "meat",
+     "label": "chicken",
+     "case": "chicken stock"
+    }
+   ],
+   "question": "What stock is used? I accept: {limit}."
+  },
+  {
+   "id": "grill",
+   "label": "Grill",
+   "scene": "grill",
+   "levels": [
+    {
+     "v": "own",
+     "label": "separate",
+     "case": "a separate grill"
+    },
+    {
+     "v": "shared",
+     "label": "shared",
+     "case": "the same grill as meat"
+    }
+   ],
+   "question": "Is it cooked on the same grill as meat? I accept: {limit}."
+  }
+ ],
+ "rulebooks": [
+  {
+   "id": "in",
+   "name": "India",
+   "short": "India",
+   "book": "FSSAI labelling regulations, 2020",
+   "says": "No part of any animal, no eggs and no product of animal origin. Milk, milk products and honey are allowed.",
+   "yes_when": [
+    {
+     "egg": "none",
+     "gelatine": "none",
+     "fish": "none",
+     "stock": "none"
+    }
+   ],
+   "unsaid_note": {
+    "cheese": "Milk products are allowed. The definition does not single out rennet.",
+    "grill": "The definition is about what is in the food."
+   },
+   "source": "https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Labelling_Display_04_01_2022.pdf",
+   "where": "Regulation 2(1)(o) and (v)",
+   "spoken": "India"
+  },
+  {
+   "id": "uk",
+   "name": "Vegetarian Society, UK",
+   "short": "Veg Society",
+   "book": "Vegetarian Society Approved criteria",
+   "says": "Nothing made from any part of an animal's body. Free-range eggs are fine. Cheese needs vegetarian rennet. Cross-contamination is kept out.",
+   "yes_when": [
+    {
+     "egg": "egg",
+     "cheese": "none",
+     "gelatine": "none",
+     "fish": "none",
+     "stock": "none",
+     "grill": "own"
+    }
+   ],
+   "unsaid_note": {},
+   "source": "https://vegsoc.org/trademarks/trademark-criteria",
+   "where": "Vegetarian trademark criteria",
+   "spoken": "the Vegetarian Society"
+  }
+ ]
+}

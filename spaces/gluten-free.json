@@ -1,0 +1,180 @@
+{
+ "id": "gluten-free@1",
+ "word": "gluten-free",
+ "ipa": "/ˈɡluːtən ˌfriː/",
+ "part_of_speech": "adjective, said of a dish",
+ "headline": [
+  "They both said ",
+  "gluten-free",
+  ". ",
+  "They meant different kitchens."
+ ],
+ "about": "Food a person with coeliac disease would accept.",
+ "ask": "Would you still call the dish gluten-free, for you?",
+ "thing": "dish",
+ "easiest_words": "no gluten found, no oats, no malt and its own pan",
+ "listener": "a person with coeliac disease",
+ "parts": [
+  {
+   "id": "gluten",
+   "label": "Gluten found by a lab",
+   "unit": "ppm",
+   "scene": "ppm",
+   "template": "{v} ppm of gluten in the lab test",
+   "levels": [
+    {
+     "v": 0,
+     "label": "none found",
+     "case": "no gluten found in the lab test"
+    },
+    {
+     "v": 5,
+     "label": "5 ppm",
+     "case": "5 ppm of gluten in the lab test"
+    },
+    {
+     "v": 15,
+     "label": "15 ppm",
+     "case": "15 ppm of gluten in the lab test"
+    },
+    {
+     "v": 50,
+     "label": "50 ppm",
+     "case": "50 ppm of gluten in the lab test"
+    }
+   ],
+   "question": "Has a lab tested it for gluten, and what was the number? I accept: {limit}.",
+   "sane": [
+    0.1,
+    1000000
+   ]
+  },
+  {
+   "id": "oats",
+   "label": "Oats",
+   "scene": "oats",
+   "levels": [
+    {
+     "v": "none",
+     "label": "no oats",
+     "case": "no oats"
+    },
+    {
+     "v": "pure",
+     "label": "kept apart",
+     "case": "oats grown and milled apart from wheat"
+    },
+    {
+     "v": "ordinary",
+     "label": "ordinary",
+     "case": "ordinary oats"
+    }
+   ],
+   "question": "Are there oats in it, and which? I accept: {limit}."
+  },
+  {
+   "id": "malt",
+   "label": "Barley malt",
+   "scene": "malt",
+   "levels": [
+    {
+     "v": "none",
+     "label": "no malt",
+     "case": "no malt"
+    },
+    {
+     "v": "malt",
+     "label": "malt inside",
+     "case": "a little barley malt in the recipe"
+    }
+   ],
+   "question": "Is there barley malt in it? I accept: {limit}."
+  },
+  {
+   "id": "pan",
+   "label": "Pan or fryer",
+   "scene": "pan",
+   "levels": [
+    {
+     "v": "own",
+     "label": "its own",
+     "case": "its own fryer"
+    },
+    {
+     "v": "cleaned",
+     "label": "shared, cleaned",
+     "case": "a pan that held breaded food and was washed"
+    },
+    {
+     "v": "shared",
+     "label": "shared oil",
+     "case": "the same frying oil as breaded food"
+    }
+   ],
+   "question": "Does it share a pan or fryer with breaded food? I accept: {limit}."
+  }
+ ],
+ "rulebooks": [
+  {
+   "id": "us",
+   "name": "United States",
+   "short": "US",
+   "book": "FDA gluten-free labelling rule, 2013",
+   "says": "Less than 20 ppm of gluten, and no ingredient from wheat, rye or barley unless the gluten was taken out. Oats count only through the 20 ppm limit.",
+   "yes_when": [
+    {
+     "gluten": 19.9,
+     "oats": "ordinary",
+     "malt": "none"
+    }
+   ],
+   "unsaid_note": {
+    "pan": "The rule is about the gluten in the food, not about the fryer."
+   },
+   "source": "https://www.federalregister.gov/documents/2013/08/05/2013-18813/food-labeling-gluten-free-labeling-of-foods",
+   "where": "21 CFR 101.91",
+   "spoken": "the United States"
+  },
+  {
+   "id": "eu",
+   "name": "European Union",
+   "short": "EU",
+   "book": "Regulation (EU) 828/2014",
+   "says": "At most 20 mg of gluten per kg. Oats must be specially produced to avoid wheat, rye and barley.",
+   "yes_when": [
+    {
+     "gluten": 20,
+     "oats": "pure",
+     "malt": "malt"
+    }
+   ],
+   "unsaid_note": {
+    "pan": "The rule is about the gluten in the food, not about the fryer.",
+    "malt": "Malt is not named: only the 20 mg limit counts."
+   },
+   "source": "https://eur-lex.europa.eu/eli/reg_impl/2014/828/oj/eng",
+   "where": "Annex, parts A and B",
+   "spoken": "the European Union"
+  },
+  {
+   "id": "au",
+   "name": "Australia",
+   "short": "Australia",
+   "book": "Food Standards Code, Schedule 4",
+   "says": "No detectable gluten, no oats, and no malted cereal that contains gluten.",
+   "yes_when": [
+    {
+     "gluten": 0,
+     "oats": "none",
+     "malt": "none"
+    }
+   ],
+   "unsaid_note": {
+    "pan": "The rule is about the gluten in the food, not about the fryer."
+   },
+   "source": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/conditions/food+safety/allergies+and+intolerances/gluten-free+claims+in+packaged+foods",
+   "where": "Gluten-free claims in packaged foods",
+   "spoken": "Australia"
+  }
+ ]
+}

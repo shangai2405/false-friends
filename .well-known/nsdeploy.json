@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "false_friends",
+      "front_man": "interpreter",
+      "aliases": [
+        "false_friends",
+        "interpreter"
+      ],
+      "url": "false_friends"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
