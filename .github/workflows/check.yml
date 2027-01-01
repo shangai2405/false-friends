@@ -3,16 +3,13 @@ on: { push: { branches: [debug-live] } }
 jobs:
   probe:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { n: [1,2,3,4,5,6,7,8] } }
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: { repository: cognizant-ai-labs/agentic-web, path: spec }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: pip install playwright
-      - run: python3 probe.py
-        continue-on-error: true
-      - run: node spec/conformance/check_site.mjs https://shangai2405.github.io/false-friends/ --scripted-only | tail -25
-        continue-on-error: true
-      - run: node spec/conformance/check_site.mjs https://shangai2405.github.io/false-friends/partners/larkhill-house/ --scripted-only | tail -25
+      - run: |
+          for i in 1 2 3; do node spec/conformance/check_site.mjs https://shangai2405.github.io/false-friends/ --scripted-only | grep -E "P1 page|Result|model request|send|try|tries" | cut -c1-500; done
+          node spec/conformance/check_site.mjs https://shangai2405.github.io/false-friends/ | grep -E "P1 page|P2 page|Result|model request|real" | cut -c1-500
         continue-on-error: true
